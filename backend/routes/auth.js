@@ -30,14 +30,32 @@ const otpLimiter = rateLimit({
     message: { success: false, message: 'Too many OTP requests. Try again later.' }
 });
 
+// Guessing reset codes: the per-OTP attempt cap (models/User.js) is the real defence;
+// this per-IP limit slows down anyone spraying guesses across many accounts.
+const resetLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    message: { success: false, message: 'Too many reset attempts. Try again later.' },
+    standardHeaders: true,
+    legacyHeaders: false,
+});
+
+const googleLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 30,
+    message: { success: false, message: 'Too many sign-in attempts. Try again later.' },
+    standardHeaders: true,
+    legacyHeaders: false,
+});
+
 // ============================================
 // ROUTES
 // ============================================
 router.post('/signup', signupLimiter, authController.signup);
 router.post('/login', loginLimiter, authController.login);
-router.post('/google', googleLogin);
+router.post('/google', googleLimiter, googleLogin);
 router.post('/forgot-password', otpLimiter, authController.forgotPassword);
-router.post('/reset-password', authController.resetPassword);
+router.post('/reset-password', resetLimiter, authController.resetPassword);
 
 // Protected routes
 router.get('/me', protect, authController.getMe);
