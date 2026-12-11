@@ -8,6 +8,8 @@ const rateLimit = require('express-rate-limit');
 
 // Import configurations
 const connectDB = require('./config/db');
+const { getAllowedOrigins } = require('./config/allowedOrigins');
+const originGuard = require('./middleware/originGuard');
 const authRoutes = require('./routes/auth');
 const testRoutes = require('./routes/test'); 
 const questionBankRoutes = require('./routes/questionBank'); 
@@ -24,6 +26,18 @@ if (missingEnvVars.length > 0) {
 }
 
 const app = express();
+
+// Render (and most PaaS hosts) put one reverse proxy in front of the app. Without this,
+// req.ip is the proxy's address, so every user shares the same rate-limit bucket.
+// TRUST_PROXY can override it (a hop count such as 2, or "false" when not behind a proxy).
+const parseTrustProxy = (value) => {
+    if (value === undefined || value === '') return 1;
+    if (value === 'true') return true;
+    if (value === 'false') return false;
+    const hops = Number(value);
+    return Number.isInteger(hops) && hops >= 0 ? hops : value;
+};
+app.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY));
 
 // ============================================
 // MIDDLEWARE
@@ -45,15 +59,7 @@ app.use(helmet({
 }));
 
 // 2. CORS (Allows your Frontend to talk to Backend)
-const corsOrigins = [
-    process.env.FRONTEND_URL,
-    'https://majestic-praline-3d0121.netlify.app',
-    'http://127.0.0.1:5500',
-    'http://localhost:5500',
-    'http://localhost:5000',
-    'http://localhost:3000',
-    'https://localhost:3000'
-].filter(Boolean); // Remove undefined/null
+const corsOrigins = getAllowedOrigins();
 
 app.use(cors({
     origin: corsOrigins,
@@ -61,6 +67,9 @@ app.use(cors({
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization']
 }));
+
+// 2.5 CSRF: refuse state-changing requests coming from origins that aren't allowed
+app.use(originGuard(corsOrigins));
 
 const mongoSanitize = require('express-mongo-sanitize');
 
@@ -82,6 +91,11 @@ if (process.env.NODE_ENV === 'development') {
 const globalLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 100,
+    standardHeaders: true,
+    legacyHeaders: false,
+    // The integration suite makes well over 100 requests from one IP; the stricter
+    // per-route limiters (login, OTP, reset) still apply under test.
+    skip: () => process.env.NODE_ENV === 'test',
     message: { success: false, message: 'Too many requests. Try again later.' }
 });
 app.use('/api/', globalLimiter);
@@ -111,7 +125,7 @@ app.get('/api/health', async (req, res) => {
             timestamp: new Date().toISOString() 
         });
     } catch (error) {
-        res.json({ success: false, error: error.message });
+        res.status(500).json({ success: false, message: 'Health check failed' });
     }
 });
 
@@ -120,9 +134,13 @@ app.get('/api/health', async (req, res) => {
 // ============================================
 app.use((err, req, res, next) => {
     console.error('❌ Error Trace:', err.stack);
-    res.status(err.statusCode || 500).json({
+    const status = err.statusCode || err.status || 500;
+    // Only client errors flagged as safe to show (e.g. malformed JSON) keep their message;
+    // internal errors never leak details to the client.
+    const message = status < 500 && err.expose ? err.message : (status < 500 ? 'Bad request' : 'Internal server error');
+    res.status(status).json({
         success: false,
-        message: err.message || 'Internal server error'
+        message
     });
 });
 
