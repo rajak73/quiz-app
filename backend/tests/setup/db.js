@@ -20,7 +20,12 @@ beforeAll(async () => {
     await mongoose.disconnect();
   }
   
-  await mongoose.connect(mongoUri);
+  // The mongodb 7 driver loads its `os` adapter with a dynamic import(), which Jest's CommonJS
+  // sandbox rejects (no --experimental-vm-modules). The driver swallows that error and sends an
+  // empty client-metadata handshake, which a real mongod refuses, so the connect never succeeds.
+  // Handing the driver Node's os module directly avoids the dynamic import (tests only; plain
+  // Node in production loads it fine).
+  await mongoose.connect(mongoUri, { runtimeAdapters: { os: require('os') } });
 });
 
 afterAll(async () => {
