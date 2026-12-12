@@ -230,10 +230,8 @@ async function handleLogin(e) {
                 if (result.success) {
                     showToast('Logged in successfully!');
                     
-                    // Set token and user data
-                    if (result.token) {
-                        localStorage.setItem('token', result.token);
-                    }
+                    // The session lives in the httpOnly cookie the API just set; the JWT is
+                    // deliberately NOT copied into localStorage, where any injected script could read it.
                     if (result.user) {
                         localStorage.setItem('user', JSON.stringify(result.user));
                     }
@@ -254,14 +252,15 @@ async function handleLogin(e) {
 
         // 10. Check if Already Logged In
         function checkAuth() {
-            const token = localStorage.getItem('token');
-            const sessionToken = sessionStorage.getItem('token');
-            
-            const hasValidToken = (token && token !== 'null' && token !== 'undefined' && token.trim() !== '') ||
-                                  (sessionToken && sessionToken !== 'null' && sessionToken !== 'undefined' && sessionToken.trim() !== '');
-            
-            // Only redirect if token exists and is valid
-            if (hasValidToken) {
+            // Tokens from older versions of the app were kept in web storage; drop them.
+            localStorage.removeItem('token');
+            sessionStorage.removeItem('token');
+
+            const isAuthenticated = localStorage.getItem('isAuthenticated') === 'true' ||
+                                    sessionStorage.getItem('isAuthenticated') === 'true';
+
+            // Same signal index.html uses (js/init.js); the cookie itself is httpOnly.
+            if (isAuthenticated) {
                 window.location.replace('index.html');
             }
         }

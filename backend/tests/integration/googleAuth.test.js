@@ -30,8 +30,27 @@ describe('Google Auth Integration Tests', () => {
           getPayload: () => ({
             sub: 'google_12345',
             email: 'testuser@google.com',
+            email_verified: true,
             name: 'Test Google User',
             picture: 'https://example.com/avatar.jpg'
+          })
+        };
+      } else if (idToken === 'unverified_email_token') {
+        return {
+          getPayload: () => ({
+            sub: 'google_attacker',
+            email: 'victim@example.com',
+            email_verified: false,
+            name: 'Attacker'
+          })
+        };
+      } else if (idToken === 'html_name_token') {
+        return {
+          getPayload: () => ({
+            sub: 'google_html',
+            email: 'html@google.com',
+            email_verified: true,
+            name: '<img src=x onerror=alert(1)>'
           })
         };
       } else {
@@ -73,6 +92,53 @@ describe('Google Auth Integration Tests', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
+  });
+
+  it('should refuse a Google account whose email is not verified (no account takeover)', async () => {
+    await User.create({
+      name: 'Victim',
+      email: 'victim@example.com',
+      password: 'Password123!',
+      isVerified: true
+    });
+
+    const res = await request(app)
+      .post('/api/auth/google')
+      .send({ credential: 'unverified_email_token' });
+
+    expect(res.status).toBe(401);
+    expect(res.body.success).toBe(false);
+    expect(res.headers['set-cookie']).toBeUndefined();
+
+    const victim = await User.findOne({ email: 'victim@example.com' }).select('+googleId');
+    expect(victim.googleId).toBeUndefined();
+  });
+
+  it('should refuse a deactivated account', async () => {
+    await User.create({
+      name: 'Inactive',
+      email: 'testuser@google.com',
+      googleId: 'google_12345',
+      authProvider: 'google',
+      isVerified: true,
+      isActive: false
+    });
+
+    const res = await request(app)
+      .post('/api/auth/google')
+      .send({ credential: 'valid_token' });
+
+    expect(res.status).toBe(403);
+  });
+
+  it('should store an HTML-escaped display name for new Google users', async () => {
+    const res = await request(app)
+      .post('/api/auth/google')
+      .send({ credential: 'html_name_token' });
+
+    expect(res.status).toBe(200);
+    const dbUser = await User.findOne({ email: 'html@google.com' });
+    expect(dbUser.name).not.toContain('<');
   });
 
   it('should reject an invalid google token', async () => {

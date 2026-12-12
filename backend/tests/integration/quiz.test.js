@@ -158,6 +158,98 @@ describe('Quiz Integration Tests', () => {
       expect(res.body.score).toBe(2);
     });
 
+    it('should not let a repeated questionIndex inflate the score', async () => {
+      await request(app).post(`/api/tests/${groupTestId}/join`).set('Cookie', participantCookie).send({ secretCode: groupSecretCode });
+      await request(app).post(`/api/tests/${groupTestId}/start`).set('Cookie', creatorCookie);
+
+      const repeated = Array.from({ length: 20 }, () => ({ questionIndex: 0, selectedOption: 1 }));
+      const res = await request(app)
+        .post(`/api/tests/${groupTestId}/submit`)
+        .set('Cookie', participantCookie)
+        .send({ answers: repeated });
+
+      expect(res.status).toBe(200);
+      expect(res.body.score).toBe(1);
+
+      const dbTest = await Test.findById(groupTestId);
+      const p = dbTest.participants.find(x => x.user.toString() === participant._id.toString());
+      expect(p.score).toBe(1);
+      expect(p.answers).toHaveLength(1);
+      expect(p.status).toBe('completed');
+    });
+
+    it('should not credit every option of the same question', async () => {
+      await request(app).post(`/api/tests/${groupTestId}/join`).set('Cookie', participantCookie).send({ secretCode: groupSecretCode });
+      await request(app).post(`/api/tests/${groupTestId}/start`).set('Cookie', creatorCookie);
+
+      const everyOption = [0, 1, 2, 3].flatMap(opt => [
+        { questionIndex: 0, selectedOption: opt },
+        { questionIndex: 1, selectedOption: opt }
+      ]);
+      const res = await request(app)
+        .post(`/api/tests/${groupTestId}/submit`)
+        .set('Cookie', participantCookie)
+        .send({ answers: everyOption });
+
+      expect(res.status).toBe(200);
+      expect(res.body.score).toBeLessThanOrEqual(1); // first answers are option 0 for both questions
+    });
+
+    it('should reject a missing/non-array answers payload with 400', async () => {
+      await request(app).post(`/api/tests/${groupTestId}/join`).set('Cookie', participantCookie).send({ secretCode: groupSecretCode });
+      await request(app).post(`/api/tests/${groupTestId}/start`).set('Cookie', creatorCookie);
+
+      const res = await request(app)
+        .post(`/api/tests/${groupTestId}/submit`)
+        .set('Cookie', participantCookie)
+        .send({ answers: 'all-correct' });
+
+      expect(res.status).toBe(400);
+    });
+
+    it('should only accept one submission per participant', async () => {
+      await request(app).post(`/api/tests/${groupTestId}/join`).set('Cookie', participantCookie).send({ secretCode: groupSecretCode });
+      await request(app).post(`/api/tests/${groupTestId}/start`).set('Cookie', creatorCookie);
+
+      const answers = [{ questionIndex: 0, selectedOption: 1 }, { questionIndex: 1, selectedOption: 2 }];
+      const [a, b] = await Promise.all([
+        request(app).post(`/api/tests/${groupTestId}/submit`).set('Cookie', participantCookie).send({ answers }),
+        request(app).post(`/api/tests/${groupTestId}/submit`).set('Cookie', participantCookie).send({ answers })
+      ]);
+
+      const statuses = [a.status, b.status].sort();
+      expect(statuses[0]).toBe(200);
+      expect(statuses[1]).toBeGreaterThanOrEqual(400);
+    });
+
+    it('should not reveal questions or participants of a groupwise test to non-members', async () => {
+      const outsider = await createTestUser({ email: 'outsider@quiz.com', password: 'Password123!' });
+      expect(outsider).toBeTruthy();
+      const outsiderCookie = await getAuthCookie('outsider@quiz.com', 'Password123!');
+
+      const res = await request(app)
+        .get(`/api/tests/${groupTestId}`)
+        .set('Cookie', outsiderCookie);
+
+      expect(res.status).toBe(200);
+      expect(res.body.test.questions).toEqual([]);
+      expect(res.body.test.participants).toEqual([]);
+      expect(res.body.test.questionCount).toBe(2);
+      expect(res.body.test.isParticipant).toBe(false);
+    });
+
+    it('should show questions without answers to a participant who joined with the code', async () => {
+      await request(app).post(`/api/tests/${groupTestId}/join`).set('Cookie', participantCookie).send({ secretCode: groupSecretCode });
+
+      const res = await request(app)
+        .get(`/api/tests/${groupTestId}`)
+        .set('Cookie', participantCookie);
+
+      expect(res.body.test.questions).toHaveLength(2);
+      expect(res.body.test.questions[0].correctAnswer).toBeUndefined();
+      expect(res.body.test.participants).toHaveLength(1);
+    });
+
     it('should fetch results and block unauthorized access', async () => {
       await request(app).post(`/api/tests/${groupTestId}/join`).set('Cookie', participantCookie).send({ secretCode: groupSecretCode });
       await request(app).post(`/api/tests/${groupTestId}/start`).set('Cookie', creatorCookie);

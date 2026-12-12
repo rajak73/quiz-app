@@ -329,9 +329,8 @@ async function handleSignup(e) {
                 if (result.success) {
                     showToast('Registered successfully!');
                     
-                    if (result.token) {
-                        localStorage.setItem('token', result.token);
-                    }
+                    // The session lives in the httpOnly cookie the API just set; the JWT is
+                    // deliberately NOT copied into localStorage, where any injected script could read it.
                     if (result.user) {
                         localStorage.setItem('user', JSON.stringify(result.user));
                     }

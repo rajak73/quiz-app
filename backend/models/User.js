@@ -2,6 +2,9 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 
+// Wrong reset-code guesses allowed per issued OTP before it is invalidated.
+const MAX_OTP_ATTEMPTS = 5;
+
 const userSchema = new mongoose.Schema({
     // ================= BASIC INFO =================
     name: {
@@ -88,6 +91,8 @@ const userSchema = new mongoose.Schema({
     // ================= OTP =================
     otp: { type: String, select: false },
     otpExpiry: { type: Date, select: false },
+    // Wrong guesses against the current OTP; the OTP is burned at MAX_OTP_ATTEMPTS.
+    otpAttempts: { type: Number, default: 0, select: false },
 
     // ================= RESET TOKEN =================
     resetPasswordToken: { type: String, select: false },
@@ -107,16 +112,12 @@ userSchema.index({ isVerified: 1 });
 
 
 // ================= PRE SAVE =================
-userSchema.pre('save', async function(next) {
-    if (!this.isModified('password')) return next();
+// Mongoose 9: pre middleware gets no next(); a thrown error aborts the save.
+userSchema.pre('save', async function() {
+    if (!this.isModified('password')) return;
 
-    try {
-        const salt = await bcrypt.genSalt(12);
-        this.password = await bcrypt.hash(this.password, salt);
-        next();
-    } catch (error) {
-        next(error);
-    }
+    const salt = await bcrypt.genSalt(12);
+    this.password = await bcrypt.hash(this.password, salt);
 });
 
 
@@ -127,32 +128,33 @@ userSchema.methods.comparePassword = async function(candidatePassword) {
     return await bcrypt.compare(candidatePassword, this.password);
 };
 
-// Generate OTP
+// Generate OTP (6 digits from a CSPRNG; only the SHA-256 hash is stored)
 userSchema.methods.generateOTP = function() {
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = crypto.randomInt(100000, 1000000).toString();
 
     this.otp = crypto.createHash('sha256').update(otp).digest('hex');
     this.otpExpiry = new Date(Date.now() + 10 * 60 * 1000); // ✅ proper Date
+    this.otpAttempts = 0;
 
     return otp;
 };
 
-// Verify OTP
+// Verify OTP (constant-time compare of the hashes)
 userSchema.methods.verifyOTP = function(inputOTP) {
-    if (!this.otp || !this.otpExpiry) return false;
+    if (!this.otp || !this.otpExpiry || typeof inputOTP !== 'string') return false;
+    if (Date.now() >= this.otpExpiry.getTime()) return false;
 
-    const hashed = crypto.createHash('sha256').update(inputOTP).digest('hex');
+    const hashed = Buffer.from(crypto.createHash('sha256').update(inputOTP).digest('hex'), 'utf8');
+    const stored = Buffer.from(String(this.otp), 'utf8');
 
-    return (
-        hashed === this.otp &&
-        Date.now() < this.otpExpiry.getTime()
-    );
+    return hashed.length === stored.length && crypto.timingSafeEqual(hashed, stored);
 };
 
 // Clear OTP
 userSchema.methods.clearOTP = function() {
     this.otp = undefined;
     this.otpExpiry = undefined;
+    this.otpAttempts = 0;
 };
 
 // Generate Reset Token
@@ -200,6 +202,25 @@ userSchema.statics.findByEmail = function(email) {
     return this.findOne({ email }).select('+password');
 };
 
+// Atomically reserve one OTP guess for this email. Returns the user (with otp fields
+// selected) only while an unexpired OTP exists and fewer than MAX_OTP_ATTEMPTS guesses have
+// been used, so parallel requests can't get more guesses than the limit.
+userSchema.statics.reserveOtpAttempt = function(email) {
+    return this.findOneAndUpdate(
+        {
+            email,
+            otp: { $exists: true, $ne: null },
+            otpExpiry: { $gt: new Date() },
+            $or: [
+                { otpAttempts: { $lt: MAX_OTP_ATTEMPTS } },
+                { otpAttempts: { $exists: false } }
+            ]
+        },
+        { $inc: { otpAttempts: 1 } },
+        { returnDocument: 'after' }
+    ).select('+otp +otpExpiry +otpAttempts');
+};
+
 userSchema.statics.findActive = function() {
     return this.find({ isActive: true });
 };
@@ -222,4 +243,7 @@ userSchema.virtual('fullProfile').get(function() {
 userSchema.set('toJSON', { virtuals: true });
 userSchema.set('toObject', { virtuals: true });
 
-module.exports = mongoose.model('User', userSchema);
+const User = mongoose.model('User', userSchema);
+User.MAX_OTP_ATTEMPTS = MAX_OTP_ATTEMPTS;
+
+module.exports = User;

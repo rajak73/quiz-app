@@ -2454,6 +2454,14 @@ if(aiCloseBtn) aiCloseBtn.addEventListener('click', () => showPopup('aiResult', 
 // User profile logic moved to js/user.js
 // ================= TEST FUNCTIONALITY =================
 
+// Text that comes back from the API (test titles, subjects, other users' names, question
+// bank entries) is untrusted. Strip all markup before it is put into innerHTML so a test
+// title or display name like `<img src=x onerror=...>` can't run script in another user's
+// browser. Entities the server already escaped (e.g. &#x27;) still display correctly.
+function escText(value) {
+    return DOMPurify.sanitize(String(value ?? ''), { ALLOWED_TAGS: [], ALLOWED_ATTR: [] });
+}
+
 let currentTestType = 'personal';
 let questionsList = [];
 let currentJoinTestId = null;
@@ -2617,13 +2625,13 @@ async function loadBankQuestions() {
             container.innerHTML = currentBankQuestions.map((q, i) => `
                 <div class="question-item" style="margin-bottom: 10px;">
                     <div class="question-item-header">
-                        <span style="font-weight: bold; color: var(--text-primary);">${q.subject}</span>
+                        <span style="font-weight: bold; color: var(--text-primary);">${escText(q.subject)}</span>
                         <button type="button" class="btn btn-green btn-sm" onclick="addQuestionFromBank(${i})" style="padding: 4px 8px;">+ Add to Test</button>
                     </div>
-                    <div style="margin-top: 5px; color: var(--text-primary);">${q.question}</div>
+                    <div style="margin-top: 5px; color: var(--text-primary);">${escText(q.question)}</div>
                     <div style="margin-top: 5px; font-size: 0.9em; color: var(--text-secondary);">
                         ${q.options.map((opt, optIndex) => `
-                            <div>${optIndex === q.correctAnswer ? '✅' : '⚪'} ${opt}</div>
+                            <div>${optIndex === q.correctAnswer ? '✅' : '⚪'} ${escText(opt)}</div>
                         `).join('')}
                     </div>
                 </div>
@@ -2736,9 +2744,9 @@ async function loadPublicTests() {
             container.innerHTML = result.tests.map(test => `
                 <div class="test-item">
                     <div class="test-item-info">
-                        <div class="test-item-title">${test.title}</div>
+                        <div class="test-item-title">${escText(test.title)}</div>
                         <div class="test-item-meta">
-                            ${test.subject} • ${test.creator} • ${test.participantCount} participants • ${test.duration} min
+                            ${escText(test.subject)} • ${escText(test.creator)} • ${escText(test.participantCount)} participants • ${escText(test.duration)} min
                         </div>
                     </div>
                     <div class="test-item-actions">
@@ -2764,10 +2772,10 @@ async function loadMyTests() {
             container.innerHTML = result.tests.map(test => `
                 <div class="test-item">
                     <div class="test-item-info">
-                        <div class="test-item-title">${test.title}</div>
+                        <div class="test-item-title">${escText(test.title)}</div>
                         <div class="test-item-meta">
-                            ${test.type} • ${test.subject} • ${test.participantCount}${test.maxParticipants ? '/' + test.maxParticipants : ''} participants
-                            ${test.secretCode ? `<span class="secret-code-badge">${test.secretCode}</span>` : ''}
+                            ${escText(test.type)} • ${escText(test.subject)} • ${escText(test.participantCount)}${test.maxParticipants ? '/' + escText(test.maxParticipants) : ''} participants
+                            ${test.secretCode ? `<span class="secret-code-badge">${escText(test.secretCode)}</span>` : ''}
                         </div>
                     </div>
                     <div class="test-item-actions">
@@ -2799,9 +2807,9 @@ async function loadJoinedTests() {
             container.innerHTML = result.tests.map(test => `
                 <div class="test-item">
                     <div class="test-item-info">
-                        <div class="test-item-title">${test.title}</div>
+                        <div class="test-item-title">${escText(test.title)}</div>
                         <div class="test-item-meta">
-                            ${test.type} • by ${test.creator} • Status: ${test.status} • My score: ${test.myScore}
+                            ${escText(test.type)} • by ${escText(test.creator)} • Status: ${escText(test.status)} • My score: ${escText(test.myScore)}
                         </div>
                     </div>
                     <div class="test-item-actions">
@@ -3043,18 +3051,18 @@ async function viewTestDetails(testId) {
             const content = document.getElementById('test-detail-content');
             content.innerHTML = `
                 <div class="test-detail-header">
-                    <h2>${test.title}</h2>
-                    <div class="test-detail-meta">${test.subject} • ${test.duration} minutes • ${test.questions.length} questions</div>
+                    <h2>${escText(test.title)}</h2>
+                    <div class="test-detail-meta">${escText(test.subject)} • ${escText(test.duration)} minutes • ${escText(test.questionCount ?? test.questions.length)} questions</div>
                 </div>
                 
-                ${test.secretCode ? `<p style="text-align: center; margin-bottom: 16px;"><span class="secret-code-badge">Code: ${test.secretCode}</span></p>` : ''}
+                ${test.secretCode ? `<p style="text-align: center; margin-bottom: 16px;"><span class="secret-code-badge">Code: ${escText(test.secretCode)}</span></p>` : ''}
                 
                 <div class="participants-list">
                     <h4 style="margin-bottom: 12px;">Participants (${test.participants.length})</h4>
                     ${test.participants.map(p => `
                         <div class="participant-row">
-                            <span class="participant-name">${p.name}</span>
-                            <span class="participant-status status-${p.status}">${p.status}</span>
+                            <span class="participant-name">${escText(p.name)}</span>
+                            <span class="participant-status status-${escText(p.status)}">${escText(p.status)}</span>
                         </div>
                     `).join('')}
                 </div>
@@ -3264,7 +3272,7 @@ async function showCompeteResults(testId) {
 
         content.innerHTML = `
             <div class="test-detail-header">
-                <h2>${title}</h2>
+                <h2>${escText(title)}</h2>
                 <div class="test-detail-meta">${totalQuestions} questions • ${participants.length} participants</div>
             </div>
             ${myRank > 0 ? `<p style="text-align: center; margin: 12px 0;"><span class="secret-code-badge">Your Rank: #${myRank}</span></p>` : ''}
@@ -3273,7 +3281,7 @@ async function showCompeteResults(testId) {
                     ? '<p style="color: #6b7280; text-align: center; padding: 20px;">No one has submitted yet.</p>'
                     : participants.map(p => `
                         <div class="participant-row ${p.rank === myRank ? 'my-rank-row' : ''}">
-                            <span class="participant-name">${medals[p.rank - 1] || `#${p.rank}`} ${p.name}</span>
+                            <span class="participant-name">${medals[p.rank - 1] || `#${p.rank}`} ${escText(p.name)}</span>
                             <span class="participant-status">${p.score}/${totalQuestions}</span>
                         </div>
                     `).join('')
@@ -3304,7 +3312,7 @@ async function showTestAnalytics(testId) {
 
         content.innerHTML = `
             <div class="test-detail-header">
-                <h2>${a.title}</h2>
+                <h2>${escText(a.title)}</h2>
             </div>
             <div id="home-stats" class="glass-panel" style="margin-bottom: 20px;">
                 <div class="stat-card">
