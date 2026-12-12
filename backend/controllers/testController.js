@@ -525,7 +525,7 @@ exports.submitAnswer = async (req, res) => {
                     'participants.$.completedAt': new Date()
                 }
             },
-            { new: true }
+            { returnDocument: 'after' }
         );
 
         if (!updated) {

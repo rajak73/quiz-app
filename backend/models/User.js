@@ -112,16 +112,12 @@ userSchema.index({ isVerified: 1 });
 
 
 // ================= PRE SAVE =================
-userSchema.pre('save', async function(next) {
-    if (!this.isModified('password')) return next();
+// Mongoose 9: pre middleware gets no next(); a thrown error aborts the save.
+userSchema.pre('save', async function() {
+    if (!this.isModified('password')) return;
 
-    try {
-        const salt = await bcrypt.genSalt(12);
-        this.password = await bcrypt.hash(this.password, salt);
-        next();
-    } catch (error) {
-        next(error);
-    }
+    const salt = await bcrypt.genSalt(12);
+    this.password = await bcrypt.hash(this.password, salt);
 });
 
 
@@ -221,7 +217,7 @@ userSchema.statics.reserveOtpAttempt = function(email) {
             ]
         },
         { $inc: { otpAttempts: 1 } },
-        { new: true }
+        { returnDocument: 'after' }
     ).select('+otp +otpExpiry +otpAttempts');
 };
 
