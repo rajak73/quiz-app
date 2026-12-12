@@ -37,3 +37,5 @@ jobs:
         MONGODB_URI: mongodb://127.0.0.1:27017/quiz-app-ci-placeholder
         JWT_SECRET: ci-test-only-jwt-secret
         FRONTEND_URL: http://localhost:5500
+        # Temporary: mongodb-memory-server debug output to diagnose the setup hook timeout.
+        MONGOMS_DEBUG: '1'
