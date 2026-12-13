@@ -1,0 +1,81 @@
+/* Public test pages (tests.html, test.html): readable without logging in. */
+:root {
+    --pt-bg: #f8f9fa;
+    --pt-card: #ffffff;
+    --pt-text: #1f2937;
+    --pt-muted: #6b7280;
+    --pt-border: #e5e7eb;
+    --pt-accent: #4f46e5;
+    --pt-right: #059669;
+    --pt-wrong: #dc2626;
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    background: var(--pt-bg);
+    color: var(--pt-text);
+    line-height: 1.5;
+}
+a { color: var(--pt-accent); }
+.pt-header {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 14px 20px; background: var(--pt-card); border-bottom: 1px solid var(--pt-border);
+}
+.pt-brand { font-weight: 700; font-size: 1.15rem; color: var(--pt-text); text-decoration: none; }
+.pt-header nav a { margin-left: 14px; text-decoration: none; font-weight: 600; }
+.pt-btn {
+    display: inline-block; padding: 10px 18px; border-radius: 10px; border: 0; cursor: pointer;
+    background: var(--pt-accent); color: #fff; font-weight: 600; font-size: 0.95rem; text-decoration: none;
+}
+.pt-btn.secondary { background: transparent; color: var(--pt-accent); border: 1px solid var(--pt-accent); }
+main { max-width: 820px; margin: 0 auto; padding: 24px 16px 60px; }
+h1 { font-size: 1.7rem; margin: 0 0 6px; }
+.pt-lead { color: var(--pt-muted); margin: 0 0 22px; }
+.pt-meta { color: var(--pt-muted); font-size: 0.9rem; display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 6px 0 0; }
+.pt-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+.pt-card {
+    background: var(--pt-card); border: 1px solid var(--pt-border); border-radius: 14px; padding: 16px 18px;
+}
+.pt-card h2 { font-size: 1.1rem; margin: 0 0 4px; }
+.pt-card h2 a { text-decoration: none; color: var(--pt-text); }
+.pt-card h2 a:hover { color: var(--pt-accent); }
+.pt-card p { margin: 4px 0 0; color: var(--pt-muted); }
+.pt-badge {
+    display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+    background: #eef2ff; color: var(--pt-accent);
+}
+.pt-status { padding: 30px 0; text-align: center; color: var(--pt-muted); }
+.pt-pager { display: flex; justify-content: space-between; margin-top: 18px; }
+.pt-cta {
+    background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 14px; padding: 16px 18px; margin: 20px 0;
+}
+.pt-cta p { margin: 0 0 10px; }
+.pt-question { margin-top: 16px; }
+.pt-question h3 { font-size: 1rem; margin: 0 0 10px; white-space: pre-wrap; }
+.pt-options { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.pt-option {
+    width: 100%; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--pt-border);
+    background: var(--pt-card); font: inherit; color: inherit; cursor: pointer; white-space: pre-wrap;
+}
+.pt-option:disabled { cursor: default; }
+.pt-option.is-right { border-color: var(--pt-right); background: #ecfdf5; }
+.pt-option.is-wrong { border-color: var(--pt-wrong); background: #fef2f2; }
+.pt-option.is-preview { cursor: default; }
+.pt-explanation { margin: 10px 0 0; padding: 10px 12px; background: #f9fafb; border-radius: 10px; white-space: pre-wrap; }
+.pt-score { position: sticky; bottom: 12px; text-align: center; margin-top: 22px; }
+.pt-score span {
+    display: inline-block; background: var(--pt-text); color: #fff; padding: 8px 16px; border-radius: 999px; font-weight: 600;
+}
+.pt-footer { text-align: center; color: var(--pt-muted); font-size: 0.85rem; padding: 20px; }
+
+.pt-share { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
+.pt-share .pt-btn { cursor: pointer; border: 0; font: inherit; }
+.pt-share-wa { background: #16a34a; }
+.pt-share-status { color: var(--pt-muted); font-size: 0.85rem; word-break: break-all; }
+.pt-result:not(:empty) {
+    background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 14px; padding: 16px 18px; margin: 20px 0; text-align: center;
+}
+.pt-result h2 { margin: 0 0 4px; }
+.pt-result p { margin: 0; color: var(--pt-muted); }
+.pt-result .pt-share { justify-content: center; }

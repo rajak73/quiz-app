@@ -87,6 +87,10 @@ throwaway static file server — nothing else uses it).
 - **Group tests**: questions and participant names from `GET /api/tests/:id` are only
   returned to the creator and to people who joined (with the secret code for groupwise tests).
 - **Rendering**: anything from the API that ends up in `innerHTML` goes through DOMPurify.
+- **Public test pages**: `GET /api/public/tests` and `GET /api/public/tests/:id` need no login and
+  power `frontend/tests.html` and `frontend/test.html`. They serve only active public, non-draft
+  tests, never the creator's name or the participant list, and include correct answers only
+  after a test has finished. Those pages put API text on screen with `textContent` only.
 
 ## Deploying
 
