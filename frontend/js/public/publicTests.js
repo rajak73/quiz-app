@@ -141,13 +141,29 @@
             container.appendChild(el('h1', { text: title }));
             if (test.description) container.appendChild(el('p', { className: 'pt-lead', text: decode(test.description) }));
             container.appendChild(metaLine(test));
+            var pageUrl = SITE_URL + '/test.html?id=' + test.id;
+            container.appendChild(shareBar(function () {
+                return 'Try this ' + subject + ' quiz on Quiz World: ' + title;
+            }, pageUrl));
             container.appendChild(cta(test));
 
+            var total = test.questions.length;
             var score = { right: 0, answered: 0 };
             var scoreEl = el('span', { text: '' });
+            var resultBox = el('div', { className: 'pt-result', 'aria-live': 'polite' });
+            var onAnswered = function () {
+                if (score.answered !== total) return;
+                resultBox.textContent = '';
+                resultBox.appendChild(el('h2', { text: 'You scored ' + score.right + ' / ' + total }));
+                resultBox.appendChild(el('p', { text: 'Send it to a friend and see who knows more.' }));
+                resultBox.appendChild(shareBar(function () {
+                    return 'I scored ' + score.right + '/' + total + ' on "' + title + '" on Quiz World. Can you beat me?';
+                }, pageUrl));
+            };
             test.questions.forEach(function (q, index) {
-                container.appendChild(renderQuestion(q, index, test.answersAvailable, score, scoreEl, test.questions.length));
+                container.appendChild(renderQuestion(q, index, test.answersAvailable, score, scoreEl, total, onAnswered));
             });
+            container.appendChild(resultBox);
             if (test.answersAvailable) {
                 scoreEl.textContent = 'Score: 0 / ' + test.questions.length;
                 container.appendChild(el('div', { className: 'pt-score', 'aria-live': 'polite' }, [scoreEl]));
@@ -179,6 +195,37 @@
         document.head.appendChild(script);
     }
 
+    // Share buttons: WhatsApp (most used for sharing in India), the phone's own share sheet
+    // where the browser has one, and copy link. getText is called on click so a share after
+    // the last answer carries the final score.
+    function shareBar(getText, url) {
+        var status = el('span', { className: 'pt-share-status', role: 'status' });
+        var whatsapp = el('button', { type: 'button', className: 'pt-btn pt-share-wa', text: 'Share on WhatsApp' });
+        whatsapp.addEventListener('click', function () {
+            window.open('https://wa.me/?text=' + encodeURIComponent(getText() + ' ' + url), '_blank', 'noopener');
+        });
+        var copy = el('button', { type: 'button', className: 'pt-btn secondary', text: 'Copy link' });
+        copy.addEventListener('click', function () {
+            var done = function () { status.textContent = 'Link copied'; };
+            var fail = function () { status.textContent = url; };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url).then(done, fail);
+            } else {
+                fail();
+            }
+        });
+        var children = [whatsapp];
+        if (navigator.share) {
+            var more = el('button', { type: 'button', className: 'pt-btn secondary', text: 'Share' });
+            more.addEventListener('click', function () {
+                navigator.share({ title: document.title, text: getText(), url: url }).catch(function () {});
+            });
+            children.push(more);
+        }
+        children.push(copy, status);
+        return el('div', { className: 'pt-share' }, children);
+    }
+
     function cta(test) {
         var text = test.status === 'completed'
             ? 'Like this quiz? Sign up free to make your own tests, share a join code and see a live leaderboard.'
@@ -191,7 +238,7 @@
         ]);
     }
 
-    function renderQuestion(q, index, answersAvailable, score, scoreEl, total) {
+    function renderQuestion(q, index, answersAvailable, score, scoreEl, total, onAnswered) {
         var box = el('section', { className: 'pt-card pt-question' });
         box.appendChild(el('h3', { text: 'Q' + (index + 1) + '. ' + String(q.question || '') }));
         var list = el('ul', { className: 'pt-options' });
@@ -211,6 +258,7 @@
                     if (right) score.right += 1;
                     scoreEl.textContent = 'Score: ' + score.right + ' / ' + total;
                     if (q.explanation) box.appendChild(el('p', { className: 'pt-explanation', text: String(q.explanation) }));
+                    if (onAnswered) onAnswered();
                 });
             }
             buttons.push(button);
