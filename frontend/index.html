@@ -20,7 +20,6 @@
     <meta name="twitter:description" content="Free quiz app: study your own question banks with spaced repetition, or create personal, group and public tests, share a join code and see a live leaderboard.">
     <meta name="twitter:image" content="https://majestic-praline-3d0121.netlify.app/og-image.png">
     <meta name="theme-color" content="#4f46e5">
-   <h1 id="app-title" class="hidden">Loading...</h1>
 
     <!-- Auth check - runs immediately to prevent flash of content -->
     <script src="js/init.js"></script>
@@ -29,14 +28,15 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <link rel="stylesheet" href="css/main.css">
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js"></script>
 </head>
 <body>
+    <h1 id="app-title" class="hidden">Loading...</h1>
     <canvas id="confetti-canvas"></canvas>
 
     <!-- G-FAB (Control Center - tap for menu, double-tap for Quick Revision) -->
