@@ -13,6 +13,7 @@ const originGuard = require('./middleware/originGuard');
 const authRoutes = require('./routes/auth');
 const testRoutes = require('./routes/test'); 
 const questionBankRoutes = require('./routes/questionBank'); 
+const publicTestRoutes = require('./routes/publicTests');
 
 // ============================================
 // ENVIRONMENT VARIABLES VALIDATION
@@ -105,6 +106,7 @@ app.use('/api/', globalLimiter);
 // ============================================
 // 7. API Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/public/tests', publicTestRoutes); // no login: read-only public test pages
 app.use('/api/tests', testRoutes);
 app.use('/api/question-bank', questionBankRoutes);
 

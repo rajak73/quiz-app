@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Free Public Quizzes - Quiz World</title>
+    <meta name="description" content="Browse free public quizzes on Quiz World. Try practice quizzes without an account, or sign up to join live tests and climb the leaderboard.">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://majestic-praline-3d0121.netlify.app/tests.html">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Quiz World">
+    <meta property="og:title" content="Free Public Quizzes - Quiz World">
+    <meta property="og:description" content="Browse free public quizzes on Quiz World. Try practice quizzes without an account, or sign up to join live tests and climb the leaderboard.">
+    <meta property="og:url" content="https://majestic-praline-3d0121.netlify.app/tests.html">
+    <meta property="og:image" content="https://majestic-praline-3d0121.netlify.app/og-image.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Free Public Quizzes - Quiz World">
+    <meta name="twitter:description" content="Browse free public quizzes on Quiz World. Try practice quizzes without an account, or sign up to join live tests and climb the leaderboard.">
+    <meta name="twitter:image" content="https://majestic-praline-3d0121.netlify.app/og-image.png">
+    <meta name="theme-color" content="#4f46e5">
+    <link rel="preconnect" href="https://quiz-app-0flj.onrender.com">
+    <link rel="stylesheet" href="css/public.css">
+</head>
+<body>
+    <header class="pt-header">
+        <a class="pt-brand" href="tests.html">Quiz World</a>
+        <nav>
+            <a href="tests.html">Public quizzes</a>
+            <a href="login.html">Log in</a>
+            <a class="pt-btn" href="signup.html">Sign up free</a>
+        </nav>
+    </header>
+    <main>
+        <h1>Public quizzes</h1>
+        <p class="pt-lead">Try any quiz below without an account. Finished quizzes open in practice mode with answers and explanations.</p>
+        <div id="pt-list"></div>
+        <div id="pt-pager" class="pt-pager"></div>
+    </main>
+    <footer class="pt-footer">Quiz World: free quizzes for study and competition.</footer>
+    <script src="js/config.js"></script>
+    <script src="js/public/publicTests.js"></script>
+    <script>
+        (function () {
+            var page = parseInt(new URLSearchParams(location.search).get('page'), 10) || 1;
+            window.QuizWorldPublic.renderList(document.getElementById('pt-list'), document.getElementById('pt-pager'), Math.max(1, page));
+        })();
+    </script>
+</body>
+</html>
