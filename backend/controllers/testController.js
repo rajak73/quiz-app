@@ -1,5 +1,6 @@
 const Test = require('../models/Test');
 const validator = require('validator');
+const { scoreAnswers } = require('../utils/scoring');
 
 // If an active test's time is up, flip it to completed so stale tests
 // can't keep accepting answers or show as "active" forever.
@@ -248,9 +249,16 @@ exports.getTest = async (req, res) => {
         const isCreator = test.creator._id.toString() === req.user._id.toString();
         const isParticipant = test.isParticipant(req.user._id);
         
+        // Questions and the participant list are only for people who are in the test.
+        // A groupwise test is joined with its secret code, so anyone who merely knows the
+        // test id must not be able to read the questions (or who is taking it) this way.
+        const canSeeContent = isCreator || isParticipant;
+
         // Hide correct answers for everyone except the creator
-        let questions = test.questions;
-        if (!isCreator) {
+        let questions = [];
+        if (isCreator) {
+            questions = test.questions;
+        } else if (canSeeContent) {
             questions = test.questions.map(q => ({
                 question: q.question,
                 options: q.options
@@ -272,12 +280,15 @@ exports.getTest = async (req, res) => {
                 status: test.status,
                 duration: test.duration,
                 subject: test.subject,
+                questionCount: test.questions.length,
                 questions,
-                participants: test.participants.map(p => ({
-                    name: p.user.name,
-                    score: p.score,
-                    status: p.status
-                })),
+                participants: canSeeContent
+                    ? test.participants.map(p => ({
+                        name: p.user ? p.user.name : 'Deleted user',
+                        score: p.score,
+                        status: p.status
+                    }))
+                    : [],
                 startTime: test.startTime,
                 endTime: test.endTime
             }
@@ -451,6 +462,14 @@ exports.startTest = async (req, res) => {
 exports.submitAnswer = async (req, res) => {
     try {
         const { answers } = req.body;
+
+        if (!Array.isArray(answers)) {
+            return res.status(400).json({
+                success: false,
+                message: 'answers must be an array'
+            });
+        }
+
         const test = await Test.findById(req.params.id);
         
         if (!test) {
@@ -487,24 +506,34 @@ exports.submitAnswer = async (req, res) => {
             });
         }
 
-        // Calculate score
-        let score = 0;
-        const processedAnswers = answers.map((answer, index) => {
-            const question = test.questions[answer.questionIndex];
-            const isCorrect = question && answer.selectedOption === question.correctAnswer;
-            if (isCorrect) score++;
-            
-            return {
-                questionIndex: answer.questionIndex,
-                selectedOption: answer.selectedOption,
-                isCorrect,
-                timeTaken: answer.timeTaken || 0
-            };
-        });
-        
-        // Update participant
-        test.updateParticipantScore(req.user._id, score, processedAnswers);
-        await test.save();
+        // Score at most one answer per question (duplicates / out-of-range indexes are ignored)
+        const { score, processedAnswers } = scoreAnswers(test.questions, answers);
+
+        // Atomic "submit once": only matches while this participant has NOT completed and the
+        // test is still active, so two concurrent submits can't both be scored.
+        const updated = await Test.findOneAndUpdate(
+            {
+                _id: test._id,
+                status: 'active',
+                participants: { $elemMatch: { user: req.user._id, status: { $ne: 'completed' } } }
+            },
+            {
+                $set: {
+                    'participants.$.score': score,
+                    'participants.$.answers': processedAnswers,
+                    'participants.$.status': 'completed',
+                    'participants.$.completedAt': new Date()
+                }
+            },
+            { returnDocument: 'after' }
+        );
+
+        if (!updated) {
+            return res.status(409).json({
+                success: false,
+                message: 'You have already submitted this test'
+            });
+        }
         
         res.json({
             success: true,

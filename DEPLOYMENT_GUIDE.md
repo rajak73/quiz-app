@@ -109,6 +109,16 @@ netlify deploy --prod --dir=frontend
 4. Add/Update: `FRONTEND_URL` = Your Netlify URL
 5. The service will automatically redeploy
 
+### Cookies between Netlify and Render
+
+The frontend and the API live on different sites, so the login cookie is sent as a
+cross-site cookie (`SameSite=None; Secure; Partitioned`). This works in Chrome, Edge and
+Firefox. Safari (and every browser on iOS) blocks cross-site cookies by default, so users there
+will appear logged out after signing in. To support Safari, serve both from the same site,
+for example custom domains `app.yourdomain.com` (Netlify) and `api.yourdomain.com` (Render),
+then set `COOKIE_SAMESITE=lax` and `FRONTEND_URL=https://app.yourdomain.com` on Render and
+point `frontend/js/config.js` at the API domain.
+
 ## Step 7: Test Your Live App
 
 1. Visit your Netlify URL

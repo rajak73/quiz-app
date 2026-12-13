@@ -3,6 +3,7 @@ const sendTokenResponse = require('../utils/sendTokenResponse');
 const { sendPasswordResetEmail } = require('../utils/sendEmail');
 const validator = require('validator');
 const jwt = require('jsonwebtoken');
+const { authCookieOptions } = require('../utils/sendTokenResponse');
 
 // ============================================
 // HELPER FUNCTIONS
@@ -18,6 +19,10 @@ const isValidEmail = (email) => {
     return validator.isEmail(email);
 };
 
+// Request bodies are untrusted JSON: `{"email": {"$gt": ""}}` or `{"otp": 123}` must be
+// rejected with a 400 instead of reaching string methods and crashing into a 500.
+const allStrings = (...values) => values.every(v => typeof v === 'string');
+
 // ============================================
 // 1. SIGNUP
 // ============================================
@@ -26,7 +31,7 @@ exports.signup = async (req, res) => {
         let { name, email, password } = req.body;
 
         // Validation
-        if (!name || !email || !password) {
+        if (!name || !email || !password || !allStrings(name, email, password)) {
             return res.status(400).json({
                 success: false,
                 message: 'Please provide name, email, and password'
@@ -108,7 +113,7 @@ exports.login = async (req, res) => {
     try {
         let { email, password } = req.body;
 
-        if (!email || !password) {
+        if (!email || !password || !allStrings(email, password)) {
             return res.status(400).json({
                 success: false,
                 message: 'Please provide email and password'
@@ -176,7 +181,7 @@ exports.forgotPassword = async (req, res) => {
     try {
         let { email } = req.body;
 
-        if (!email) {
+        if (!email || typeof email !== 'string') {
             return res.status(400).json({
                 success: false,
                 message: 'Email is required'
@@ -228,10 +233,17 @@ exports.forgotPassword = async (req, res) => {
 // 6. RESET PASSWORD
 // ============================================
 exports.resetPassword = async (req, res) => {
+    // One generic message for "no such user", "no code issued", "expired", "wrong code" and
+    // "too many attempts" so the endpoint can't be used to discover which emails exist.
+    const invalidCode = () => res.status(400).json({
+        success: false,
+        message: 'Invalid or expired reset code'
+    });
+
     try {
         let { email, otp, newPassword } = req.body;
 
-        if (!email || !otp || !newPassword) {
+        if (!email || !otp || !newPassword || !allStrings(email, otp, newPassword)) {
             return res.status(400).json({
                 success: false,
                 message: 'All fields are required'
@@ -252,6 +264,7 @@ exports.resetPassword = async (req, res) => {
         if (!validator.isStrongPassword(newPassword, {
             minLength: 6,
             minLowercase: 1,
+            minUppercase: 0,
             minNumbers: 1,
             minSymbols: 0
         })) {
@@ -261,22 +274,23 @@ exports.resetPassword = async (req, res) => {
             });
         }
 
-        // Find user with OTP
-        const user = await User.findOne({ email }).select('+otp +otpExpiry');
-
-        if (!user) {
-            return res.status(404).json({
-                success: false,
-                message: 'User not found'
-            });
+        if (!/^\d{6}$/.test(otp)) {
+            return invalidCode();
         }
 
-        // Verify OTP
+        // Atomically use up one of the limited guesses for this code before checking it.
+        const user = await User.reserveOtpAttempt(email);
+        if (!user) {
+            return invalidCode();
+        }
+
         if (!user.verifyOTP(otp)) {
-            return res.status(400).json({
-                success: false,
-                message: 'Invalid or expired reset code'
-            });
+            if (user.otpAttempts >= User.MAX_OTP_ATTEMPTS) {
+                // Out of guesses: burn the code so the user has to request a new one.
+                user.clearOTP();
+                await user.save({ validateBeforeSave: false });
+            }
+            return invalidCode();
         }
 
         // Update password
@@ -374,7 +388,7 @@ exports.updateProfile = async (req, res) => {
         const user = await User.findByIdAndUpdate(
             req.user._id,
             updateFields,
-            { new: true, runValidators: true }
+            { returnDocument: 'after', runValidators: true }
         );
 
         res.status(200).json({
@@ -407,7 +421,7 @@ exports.changePassword = async (req, res) => {
     try {
         const { currentPassword, newPassword } = req.body;
 
-        if (!currentPassword || !newPassword) {
+        if (!currentPassword || !newPassword || !allStrings(currentPassword, newPassword)) {
             return res.status(400).json({
                 success: false,
                 message: 'Current and new password are required'
@@ -456,11 +470,8 @@ exports.changePassword = async (req, res) => {
 // 10. LOGOUT
 // ============================================
 exports.logout = (req, res) => {
-    // Clear cookie
-    res.cookie('token', 'none', {
-        expires: new Date(Date.now() + 1000),
-        httpOnly: true
-    });
+    // Clear cookie (must use the same attributes it was set with, or the browser keeps it)
+    res.clearCookie('token', authCookieOptions());
 
     res.status(200).json({
         success: true,

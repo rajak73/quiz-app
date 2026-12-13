@@ -60,11 +60,33 @@ throwaway static file server — nothing else uses it).
 
 ## Testing
 
-- **Backend integration tests**: `cd backend && npm test` (uses an in-memory MongoDB, no setup
-  needed). Runs in CI on every push/PR via `.github/workflows/ci.yml`.
+- **Backend tests**: `cd backend && npm test` runs two Jest projects:
+  - `npm run test:unit` — pure logic (answer scoring, OTP helpers, cookie/origin config,
+    CSRF origin check). No database, runs anywhere.
+  - `npm run test:integration` — HTTP tests with Supertest against an in-memory MongoDB
+    (`mongodb-memory-server` downloads a MongoDB binary on first run, so it needs internet
+    access once).
+  Both run in CI on every push/PR via `.github/workflows/ci.yml`.
 - **End-to-end tests**: `cd e2e && npm install && npx playwright install chromium && npm test`
   — drives signup/login, the Study/Compete mode switcher, and the full Compete-mode lifecycle
   in a real Chromium browser against your local backend + MongoDB. See `e2e/README.md`.
+
+## Security model (short version)
+
+- **Sessions**: a JWT in an `httpOnly` cookie named `token` (never stored in `localStorage`).
+  The frontend (Netlify) and API (Render) are on different sites, so in production the cookie
+  is `SameSite=None; Secure; Partitioned` and every fetch uses `credentials: 'include'`.
+- **CSRF**: because that cookie is sent cross-site, the API refuses POST/PUT/DELETE requests
+  whose `Origin` (or `Referer`) is not in the allow-list built from `FRONTEND_URL`
+  (`backend/middleware/originGuard.js`).
+- **Rate limits**: global + per-route limits (login, Google sign-in, forgot/reset password).
+  `app.set('trust proxy', 1)` makes them per visitor behind Render's proxy (`TRUST_PROXY`).
+- **Password reset**: 6-digit code from `crypto.randomInt`, stored hashed, 10-minute expiry,
+  at most 5 guesses per code (then it is burned), same error for unknown emails.
+- **Google sign-in**: only accepted when Google marks the email as verified.
+- **Group tests**: questions and participant names from `GET /api/tests/:id` are only
+  returned to the creator and to people who joined (with the secret code for groupwise tests).
+- **Rendering**: anything from the API that ends up in `innerHTML` goes through DOMPurify.
 
 ## Deploying
 

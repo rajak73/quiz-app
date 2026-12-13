@@ -111,4 +111,106 @@ describe('Auth Integration Tests', () => {
       expect(res.body.success).toBe(false);
     });
   });
+
+  describe('POST /api/auth/reset-password', () => {
+    const email = 'reset@example.com';
+
+    async function issueOtp() {
+      const user = await createTestUser({ email, password: 'Password123!' });
+      const otp = user.generateOTP();
+      await user.save();
+      return otp;
+    }
+
+    const wrongCode = (otp) => (otp === '000000' ? '111111' : '000000');
+
+    it('resets the password with the right code', async () => {
+      const otp = await issueOtp();
+      const res = await request(app)
+        .post('/api/auth/reset-password')
+        .send({ email, otp, newPassword: 'newpass123' });
+
+      expect(res.status).toBe(200);
+      const login = await request(app).post('/api/auth/login').send({ email, password: 'newpass123' });
+      expect(login.status).toBe(200);
+    });
+
+    it('burns the code after 5 wrong guesses, so the right code no longer works', async () => {
+      const otp = await issueOtp();
+      for (let i = 0; i < 5; i++) {
+        const res = await request(app)
+          .post('/api/auth/reset-password')
+          .send({ email, otp: wrongCode(otp), newPassword: 'newpass123' });
+        expect(res.status).toBe(400);
+      }
+
+      const res = await request(app)
+        .post('/api/auth/reset-password')
+        .send({ email, otp, newPassword: 'newpass123' });
+      expect(res.status).toBe(400);
+      expect(res.body.message).toMatch(/invalid or expired/i);
+    });
+
+    it('gives the same answer for an unknown email (no account enumeration)', async () => {
+      const res = await request(app)
+        .post('/api/auth/reset-password')
+        .send({ email: 'nobody@example.com', otp: '123456', newPassword: 'newpass123' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.message).toMatch(/invalid or expired/i);
+    });
+
+    it('rejects non-string fields with 400 instead of crashing', async () => {
+      const res = await request(app)
+        .post('/api/auth/reset-password')
+        .send({ email, otp: 123456, newPassword: 'newpass123' });
+
+      expect(res.status).toBe(400);
+    });
+  });
+
+  describe('Input validation and CSRF origin check', () => {
+    it('rejects a non-string login email with 400', async () => {
+      const res = await request(app)
+        .post('/api/auth/login')
+        .send({ email: { $gt: '' }, password: 'x' });
+
+      expect(res.status).toBe(400);
+    });
+
+    it('blocks state-changing requests from a foreign Origin', async () => {
+      const res = await request(app)
+        .post('/api/auth/login')
+        .set('Origin', 'https://evil.example')
+        .send(payloads.loginPayload);
+
+      expect(res.status).toBe(403);
+    });
+
+    it('allows requests from the configured frontend origin', async () => {
+      await createTestUser({
+        email: payloads.loginPayload.email,
+        password: payloads.loginPayload.password
+      });
+
+      const res = await request(app)
+        .post('/api/auth/login')
+        .set('Origin', 'http://localhost:5500')
+        .send(payloads.loginPayload);
+
+      expect(res.status).toBe(200);
+    });
+
+    it('logout clears the auth cookie', async () => {
+      await createTestUser({ email: 'logout@example.com', password: 'Password123!' });
+      const cookie = await getAuthCookie('logout@example.com', 'Password123!');
+
+      const res = await request(app).post('/api/auth/logout').set('Cookie', cookie);
+
+      expect(res.status).toBe(200);
+      const setCookie = res.headers['set-cookie'].join(';');
+      expect(setCookie).toMatch(/token=;/);
+      expect(setCookie).toMatch(/Expires=Thu, 01 Jan 1970/);
+    });
+  });
 });
