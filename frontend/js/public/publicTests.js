@@ -26,9 +26,29 @@
         return node;
     }
 
+    // The API runs on a free Render instance that sleeps when idle and takes up to a minute to
+    // wake. Give up after 90 seconds so the page never stays on "Loading" forever.
+    var REQUEST_TIMEOUT_MS = 90000;
+    var WAKE_NOTICE_MS = 5000;
+    var WAKE_MESSAGE = 'Waking up the server. Free hosting sleeps when nobody visits, so the first load can take up to a minute.';
+
     function getJson(url) {
-        return fetch(url, { credentials: 'omit', headers: { Accept: 'application/json' } })
-            .then(function (res) { return res.json().then(function (body) { return { status: res.status, body: body }; }); });
+        var controller = typeof AbortController === 'function' ? new AbortController() : null;
+        var timer = controller ? setTimeout(function () { controller.abort(); }, REQUEST_TIMEOUT_MS) : null;
+        return fetch(url, {
+            credentials: 'omit',
+            headers: { Accept: 'application/json' },
+            signal: controller ? controller.signal : undefined
+        })
+            .then(function (res) { return res.json().then(function (body) { return { status: res.status, body: body }; }); })
+            .finally(function () { if (timer) clearTimeout(timer); });
+    }
+
+    // Shows `loading` now and, if the request is still running after a few seconds, explains the wait.
+    function loadWithNotice(container, loading, request) {
+        showStatus(container, loading);
+        var notice = setTimeout(function () { showStatus(container, WAKE_MESSAGE); }, WAKE_NOTICE_MS);
+        return request().finally(function () { clearTimeout(notice); });
     }
 
     function setMeta(title, description, canonicalPath) {
@@ -82,8 +102,9 @@
 
     // ---------- tests.html ----------
     function renderList(container, pager, page) {
-        showStatus(container, 'Loading public quizzes...');
-        getJson(API + '?page=' + page + '&limit=20').then(function (res) {
+        loadWithNotice(container, 'Loading public quizzes...', function () {
+            return getJson(API + '?page=' + page + '&limit=20');
+        }).then(function (res) {
             if (!res.body || !res.body.success) throw new Error('bad response');
             var tests = res.body.tests || [];
             container.textContent = '';
@@ -120,8 +141,9 @@
             showStatus(container, 'This quiz link is not valid.');
             return;
         }
-        showStatus(container, 'Loading quiz...');
-        getJson(API + '/' + encodeURIComponent(id)).then(function (res) {
+        loadWithNotice(container, 'Loading quiz...', function () {
+            return getJson(API + '/' + encodeURIComponent(id));
+        }).then(function (res) {
             if (res.status === 404) {
                 showStatus(container, 'This quiz is not public or no longer exists.');
                 setRobots('noindex');
