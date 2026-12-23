@@ -1,5 +1,13 @@
 # Quiz App
 
+[![CI](https://github.com/rajak73/quiz-app/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rajak73/quiz-app/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Live demo](https://img.shields.io/badge/Live_demo-Quiz_World-4f46e5?logo=netlify&logoColor=white)](https://majestic-praline-3d0121.netlify.app)
+![Node.js](https://img.shields.io/badge/Node.js-20-339933?logo=nodedotjs&logoColor=white)
+![Express](https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose-47A248?logo=mongodb&logoColor=white)
+![Tests](https://img.shields.io/badge/Tests-Jest_%2B_Playwright-C21325?logo=jest&logoColor=white)
+
 A full-stack quiz web app with two distinct modes:
 
 - **📖 Study Mode** — a personal, offline-first self-study tool. Everything lives in the
