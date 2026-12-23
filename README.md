@@ -7,6 +7,8 @@
 ![Express](https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=white)
 ![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose-47A248?logo=mongodb&logoColor=white)
 ![Tests](https://img.shields.io/badge/Tests-Jest_%2B_Playwright-C21325?logo=jest&logoColor=white)
+[![CodeQL](https://github.com/rajak73/quiz-app/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/rajak73/quiz-app/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/rajak73/quiz-app/badge)](https://securityscorecards.dev/viewer/?uri=github.com/rajak73/quiz-app)
 
 A full-stack quiz web app with two distinct modes:
 
