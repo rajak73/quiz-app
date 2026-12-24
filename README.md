@@ -8,6 +8,8 @@
 ![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose-47A248?logo=mongodb&logoColor=white)
 ![Tests](https://img.shields.io/badge/Tests-Jest_%2B_Playwright-C21325?logo=jest&logoColor=white)
 
+📐 **Architecture:** see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for diagrams, the data model and key design decisions.
+
 A full-stack quiz web app with two distinct modes:
 
 - **📖 Study Mode** — a personal, offline-first self-study tool. Everything lives in the
