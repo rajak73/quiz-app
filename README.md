@@ -10,6 +10,8 @@
 [![CodeQL](https://github.com/rajak73/quiz-app/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/rajak73/quiz-app/actions/workflows/codeql.yml)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/rajak73/quiz-app/badge)](https://securityscorecards.dev/viewer/?uri=github.com/rajak73/quiz-app)
 
+📐 **Architecture:** see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for diagrams, the data model and key design decisions.
+
 A full-stack quiz web app with two distinct modes:
 
 - **📖 Study Mode** — a personal, offline-first self-study tool. Everything lives in the
