@@ -13,14 +13,7 @@
             updateNavigator('summary-q-grid'); showPopup('quizSummary');
         }
 
- function showTestReview(record) {
-            currentQuiz.historyRecord = record;
-            document.getElementById('review-total-q').textContent = record.total; 
-            document.getElementById('review-attempted').textContent = record.attempted;
-            document.getElementById('review-correct').textContent = record.correct; 
-            document.getElementById('review-wrong').textContent = record.wrong;
-            document.getElementById('review-net-mark').textContent = record.netMark; 
-            document.getElementById('review-percent-marks').textContent = record.percentage + '%';
+ function drawReviewChart(record) {
             if (reviewChart) { reviewChart.destroy(); }
             const ctx = document.getElementById('test-review-chart').getContext('2d');
             reviewChart = new Chart(ctx, {
@@ -31,7 +24,19 @@
                 },
                 options: { responsive: true, plugins: { legend: { position: 'top', labels: { color: getComputedStyle(document.body).getPropertyValue('--light-text').trim() } }, title: { display: true, text: 'Test Performance Breakdown', color: getComputedStyle(document.body).getPropertyValue('--light-text').trim() } } }
             });
+        }
+
+ function showTestReview(record) {
+            currentQuiz.historyRecord = record;
+            document.getElementById('review-total-q').textContent = record.total; 
+            document.getElementById('review-attempted').textContent = record.attempted;
+            document.getElementById('review-correct').textContent = record.correct; 
+            document.getElementById('review-wrong').textContent = record.wrong;
+            document.getElementById('review-net-mark').textContent = record.netMark; 
+            document.getElementById('review-percent-marks').textContent = record.percentage + '%';
             showPopup('testReview');
+            // The figures are already on screen. Draw the pie only if this result is still the one being shown.
+            loadLib('chart').then(() => { if (currentQuiz.historyRecord === record) drawReviewChart(record); }).catch(err => console.error('Result chart:', err));
         }
 
  function handleTestReviewClick(e) {

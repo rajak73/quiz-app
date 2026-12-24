@@ -121,6 +121,7 @@ const testSchema = new mongoose.Schema({
 // Indexes
 testSchema.index({ type: 1, status: 1, createdAt: -1 });
 testSchema.index({ creator: 1 });
+testSchema.index({ 'participants.user': 1 }); // tests a user joined
 testSchema.index({ secretCode: 1 });
 
 // Generate secret code for groupwise tests

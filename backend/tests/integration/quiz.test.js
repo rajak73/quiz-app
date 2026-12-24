@@ -100,6 +100,59 @@ describe('Quiz Integration Tests', () => {
       expect(res.body.tests[0].questions).toBeUndefined(); // public route omits questions entirely
     });
 
+    it('should list my tests with their participant counts and no questions', async () => {
+      await request(app).post(`/api/tests/${groupTestId}/join`).set('Cookie', participantCookie).send({ secretCode: groupSecretCode });
+
+      const res = await request(app).get('/api/tests/my').set('Cookie', creatorCookie);
+      expect(res.status).toBe(200);
+      expect(res.body.pagination.total).toBe(2);
+
+      const group = res.body.tests.find((t) => t.id === groupTestId);
+      const { title, type, maxParticipants, duration, subject } = await Test.findById(groupTestId);
+      expect(group).toMatchObject({ title, type, maxParticipants, duration, subject, status: 'waiting', participantCount: 1 });
+      expect(group.createdAt).toBeDefined();
+      expect(group.questions).toBeUndefined();
+      expect(res.body.tests.find((t) => t.id === publicTestId).participantCount).toBe(0);
+    });
+
+    it('should list joined tests with the creator and my own score', async () => {
+      await request(app).post(`/api/tests/${groupTestId}/join`).set('Cookie', participantCookie).send({ secretCode: groupSecretCode });
+      await Test.updateOne({ _id: groupTestId }, { $set: { 'participants.0.score': 7 } });
+
+      const res = await request(app).get('/api/tests/joined').set('Cookie', participantCookie);
+      expect(res.status).toBe(200);
+      expect(res.body.tests).toHaveLength(1);
+      expect(res.body.tests[0]).toMatchObject({
+        id: groupTestId, type: 'groupwise', creator: creator.name, participantCount: 1, status: 'waiting', myScore: 7
+      });
+
+      const mine = await request(app).get('/api/tests/joined').set('Cookie', creatorCookie);
+      expect(mine.body.tests).toHaveLength(0);
+    });
+
+    it('should list public tests with the fields the page shows', async () => {
+      const res = await request(app).get('/api/tests/public').set('Cookie', participantCookie);
+      const { title, description, duration, subject } = await Test.findById(publicTestId);
+      const shown = res.body.tests.find((t) => t.id === publicTestId);
+      expect(shown).toMatchObject({ title, description, duration, subject, creator: creator.name, participantCount: 0, status: 'waiting' });
+      expect(shown.createdAt).toBeDefined();
+    });
+
+    it.each([
+      ['post', 'start', 'Only creator can start the test'],
+      ['post', 'end', 'Only creator can end the test'],
+      ['get', 'analytics', 'Only the creator can view analytics'],
+      ['post', 'duplicate', 'Only creator can duplicate the test']
+    ])('should answer %s %s with 403 for others and 404 for a missing test', async (method, action, message) => {
+      const other = await request(app)[method](`/api/tests/${publicTestId}/${action}`).set('Cookie', participantCookie);
+      expect(other.status).toBe(403);
+      expect(other.body).toEqual({ success: false, message });
+
+      const gone = await request(app)[method](`/api/tests/507f1f77bcf86cd799439011/${action}`).set('Cookie', creatorCookie);
+      expect(gone.status).toBe(404);
+      expect(gone.body).toEqual({ success: false, message: 'Test not found' });
+    });
+
     it('should join groupwise quiz with valid secret code', async () => {
       const res = await request(app)
         .post(`/api/tests/${groupTestId}/join`)
