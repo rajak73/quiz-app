@@ -1416,6 +1416,7 @@
 
                 // 3. Share Icon
                 if (!targetBlock.querySelector('.share-icon')) {
+                    loadLib('html2canvas').catch(() => {}); // ready by the time Share is tapped
                     const shareIcon = document.createElement('div'); 
                     shareIcon.className = 'share-icon'; 
                     shareIcon.innerHTML = '➤'; 
@@ -1468,6 +1469,7 @@
                 if (!block) { btn.innerHTML = originalText; return; }
 
                 try {
+                    await loadLib('html2canvas');
                     // 1. Wrapper Setup
                     const wrapper = document.createElement('div');
                     Object.assign(wrapper.style, {

@@ -114,7 +114,7 @@ exports.getPublicTests = async (req, res) => {
         const [tests, total] = await Promise.all([
             Test.find(filter)
                 .populate('creator', 'name')
-                .select('-questions.correctAnswer -secretCode')
+                .select('title description creator participants._id status duration subject createdAt')
                 .sort({ createdAt: -1 })
                 .skip(skip)
                 .limit(limit),
@@ -154,7 +154,7 @@ exports.getMyTests = async (req, res) => {
 
         const [tests, total] = await Promise.all([
             Test.find(filter)
-                .select('-questions.correctAnswer')
+                .select('title type participants._id maxParticipants status duration subject createdAt')
                 .sort({ createdAt: -1 })
                 .skip(skip)
                 .limit(limit),
@@ -199,7 +199,7 @@ exports.getJoinedTests = async (req, res) => {
         const [tests, total] = await Promise.all([
             Test.find(filter)
                 .populate('creator', 'name')
-                .select('-questions.correctAnswer -secretCode')
+                .select('title type creator participants.user participants.score status createdAt')
                 .sort({ createdAt: -1 })
                 .skip(skip)
                 .limit(limit),
@@ -411,25 +411,25 @@ exports.findTestByCode = async (req, res) => {
     }
 };
 
+// Loads the test in the URL for its creator. For anyone else it answers the request itself and returns null.
+const findOwnTest = async (req, res, notCreator) => {
+    const test = await Test.findById(req.params.id);
+    if (!test) {
+        res.status(404).json({ success: false, message: 'Test not found' });
+        return null;
+    }
+    if (test.creator.toString() !== req.user._id.toString()) {
+        res.status(403).json({ success: false, message: notCreator });
+        return null;
+    }
+    return test;
+};
+
 // Start a test
 exports.startTest = async (req, res) => {
     try {
-        const test = await Test.findById(req.params.id);
-        
-        if (!test) {
-            return res.status(404).json({
-                success: false,
-                message: 'Test not found'
-            });
-        }
-        
-        // Only creator can start
-        if (test.creator.toString() !== req.user._id.toString()) {
-            return res.status(403).json({
-                success: false,
-                message: 'Only creator can start the test'
-            });
-        }
+        const test = await findOwnTest(req, res, 'Only creator can start the test');
+        if (!test) return;
         
         const result = test.startTest();
         
@@ -610,21 +610,8 @@ exports.getResults = async (req, res) => {
 // End test (creator only)
 exports.endTest = async (req, res) => {
     try {
-        const test = await Test.findById(req.params.id);
-        
-        if (!test) {
-            return res.status(404).json({
-                success: false,
-                message: 'Test not found'
-            });
-        }
-        
-        if (test.creator.toString() !== req.user._id.toString()) {
-            return res.status(403).json({
-                success: false,
-                message: 'Only creator can end the test'
-            });
-        }
+        const test = await findOwnTest(req, res, 'Only creator can end the test');
+        if (!test) return;
         
         test.endTest();
         await test.save();
@@ -646,21 +633,8 @@ exports.endTest = async (req, res) => {
 // Get creator analytics (average score, participation, per-question accuracy)
 exports.getTestAnalytics = async (req, res) => {
     try {
-        const test = await Test.findById(req.params.id);
-
-        if (!test) {
-            return res.status(404).json({
-                success: false,
-                message: 'Test not found'
-            });
-        }
-
-        if (test.creator.toString() !== req.user._id.toString()) {
-            return res.status(403).json({
-                success: false,
-                message: 'Only the creator can view analytics'
-            });
-        }
+        const test = await findOwnTest(req, res, 'Only the creator can view analytics');
+        if (!test) return;
 
         const completedParticipants = test.participants.filter(p => p.status === 'completed');
         const totalQuestions = test.questions.length;
@@ -717,21 +691,8 @@ exports.getTestAnalytics = async (req, res) => {
 // Update a test (creator only)
 exports.updateTest = async (req, res) => {
     try {
-        const test = await Test.findById(req.params.id);
-        
-        if (!test) {
-            return res.status(404).json({
-                success: false,
-                message: 'Test not found'
-            });
-        }
-        
-        if (test.creator.toString() !== req.user._id.toString()) {
-            return res.status(403).json({
-                success: false,
-                message: 'Only creator can update the test'
-            });
-        }
+        const test = await findOwnTest(req, res, 'Only creator can update the test');
+        if (!test) return;
         
         // Cannot update if test is already active or completed
         if (test.status !== 'waiting') {
@@ -779,21 +740,8 @@ exports.updateTest = async (req, res) => {
 // Delete a test (creator only)
 exports.deleteTest = async (req, res) => {
     try {
-        const test = await Test.findById(req.params.id);
-        
-        if (!test) {
-            return res.status(404).json({
-                success: false,
-                message: 'Test not found'
-            });
-        }
-        
-        if (test.creator.toString() !== req.user._id.toString()) {
-            return res.status(403).json({
-                success: false,
-                message: 'Only creator can delete the test'
-            });
-        }
+        const test = await findOwnTest(req, res, 'Only creator can delete the test');
+        if (!test) return;
         
         await Test.deleteOne({ _id: req.params.id });
         
@@ -814,22 +762,8 @@ exports.deleteTest = async (req, res) => {
 // Duplicate a test (creator only)
 exports.duplicateTest = async (req, res) => {
     try {
-        const originalTest = await Test.findById(req.params.id);
-        
-        if (!originalTest) {
-            return res.status(404).json({
-                success: false,
-                message: 'Test not found'
-            });
-        }
-        
-        // Verify ownership
-        if (originalTest.creator.toString() !== req.user._id.toString()) {
-            return res.status(403).json({
-                success: false,
-                message: 'Only creator can duplicate the test'
-            });
-        }
+        const originalTest = await findOwnTest(req, res, 'Only creator can duplicate the test');
+        if (!originalTest) return;
         
         // Create cloned data (stripping out participants and IDs)
         const clonedQuestions = originalTest.questions.map(q => ({

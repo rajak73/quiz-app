@@ -198,9 +198,9 @@
             });
         }
 
- function handleFileUpload(file) {
+ async function handleFileUpload(file) {
             if (!file) return;
-            if (typeof XLSX === 'undefined') { alert('File parsing library not loaded. Please check your internet connection and try again.'); return; }
+            try { await loadLib('xlsx'); } catch { alert('File parsing library not loaded. Please check your internet connection and try again.'); return; }
             const reader = new FileReader();
             reader.onload = (e) => {
                 try {
