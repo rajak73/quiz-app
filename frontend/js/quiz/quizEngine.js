@@ -2310,16 +2310,16 @@
     // so nothing is re-parsed per letter.
     async function typeWriterEffect(element, htmlContent) {
         const contentDiv = document.getElementById('ai-answer-content');
-        const decoder = document.createElement('textarea'); // turns &lt; back into <, never parses tags
+        // A text node serialises to these four entities only, so they are all that needs undoing.
+        const unescape = s => s.replace(/&(amp|lt|gt|nbsp);/g, (_, e) => ({ amp: '&', lt: '<', gt: '>', nbsp: '\u00a0' })[e]);
         let parent = element;
         for (const part of htmlContent.split(/(<[^>]*>)/g)) {
             if (part === '<br>') parent.appendChild(document.createElement('br'));
             else if (part === '<strong>') parent = parent.appendChild(document.createElement('strong'));
             else if (part === '</strong>') parent = parent.parentNode;
             else if (part) {
-                decoder.innerHTML = part;
                 const node = parent.appendChild(document.createTextNode(''));
-                for (const letter of decoder.value) {
+                for (const letter of unescape(part)) {
                     node.data += letter;
                     contentDiv.scrollTop = contentDiv.scrollHeight;
                     await new Promise(r => setTimeout(r, 10)); // typing speed
