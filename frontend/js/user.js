@@ -1,11 +1,8 @@
 export let userName = '';
 
 export async function loadUserProfile() {
-    const isAuth = localStorage.getItem('isAuthenticated') || sessionStorage.getItem('isAuthenticated');
-    if (!isAuth) {
-        // Fallback: try to get name from localStorage or use default
-        const savedName = localStorage.getItem('userName');
-        userName = savedName || 'User';
+    if (!window.isLoggedIn) {
+        userName = 'Guest';
         updateUserDisplay(userName);
         return;
     }

@@ -371,11 +371,12 @@
         
         function setupTheme() {
             const floatingThemeToggle = document.getElementById('floating-theme-toggle');
-            const savedTheme = localStorage.getItem('theme') || 'dark'; 
-            document.body.classList.toggle('light-mode', savedTheme === 'light');
-            
+            // js/init.js already picked the theme (saved choice, else the system setting) before the page painted.
+            document.body.classList.toggle('light-mode', !document.documentElement.classList.contains('dark'));
+
             floatingThemeToggle.addEventListener('click', () => {
                 const isLight = document.body.classList.toggle('light-mode');
+                document.documentElement.classList.toggle('dark', !isLight);
                 localStorage.setItem('theme', isLight ? 'light' : 'dark');
             });
         }
@@ -660,6 +661,7 @@
             
             document.getElementById('upload-universal-btn').addEventListener('click', () => document.getElementById('universal-file-input').click());
             document.getElementById('universal-file-input').addEventListener('change', (e) => handleFileUpload(e.target.files[0]));
+            document.getElementById('try-demo-btn').addEventListener('click', loadDemoQuestions);
             
             document.getElementById('clear-all-data-btn').addEventListener('click', clearAllAppData);
 
@@ -2130,6 +2132,7 @@
         }
         function updateUIAfterDataLoad(fileName) {
             const mainUploadBtn = document.getElementById('upload-file-main-btn');
+            document.getElementById('study-empty-help').classList.toggle('hidden', Boolean(fileName));
             if(fileName){
                 mainUploadBtn.classList.remove('btn-red'); mainUploadBtn.classList.add('btn-green'); mainUploadBtn.textContent = `Loaded: ${fileName}`;
             } else {
@@ -2197,29 +2200,6 @@
     //  AI SEARCH & HISTORY LOGIC (MISSING PART FIXED)
     // ==================================================
 
-    // 1. BUTTON CLICK (Global Handler)
-    window.onAiBtnClick = function(e) {
-        if(e) { e.stopPropagation(); e.preventDefault(); }
-        
-        // Button Animation
-        const btn = document.getElementById('ai-search-btn');
-        if(btn) {
-            btn.style.transform = "translateY(-50%) scale(0.9)";
-            setTimeout(() => btn.style.transform = "translateY(-50%) scale(1)", 150);
-        }
-
-        const input = document.getElementById('universal-search-input');
-        if (!input) return;
-
-        const term = input.value.trim();
-        if (term) {
-            window.performAIRequest(term);
-        } else {
-            alert("Please type a question first!");
-            input.focus();
-        }
-    };
-
     let aiConversationHistory = []; 
 
     // 1. BUTTON CLICK
@@ -2257,7 +2237,7 @@
             <div class="ai-chat-header">
                 <div style="overflow:hidden;">
                     <h3>✨ AI Assistant</h3>
-                    <div class="ai-question-preview" title="${initialQuestion}">Topic: ${initialQuestion}</div>
+                    <div class="ai-question-preview"></div>
                 </div>
                 <button class="btn btn-secondary btn-sm" id="ai-popup-close-btn" style="padding: 5px 10px; font-weight:bold;">✕</button>
             </div>
@@ -2272,6 +2252,9 @@
                 <button class="ai-send-btn" id="ai-send-btn">➤</button>
             </div>
         `;
+        const preview = popupContentFull.querySelector('.ai-question-preview');
+        preview.title = initialQuestion;
+        preview.textContent = `Topic: ${initialQuestion}`;
 
         document.getElementById('ai-popup-close-btn').addEventListener('click', () => showPopup('aiResult', false));
         document.getElementById('ai-copy-btn').addEventListener('click', () => {
@@ -2307,44 +2290,39 @@
         return bubble;
     }
 
-    // 4. APPEND MESSAGE (Instant for User, Loader for AI)
-    function appendMessage(sender, text) {
-        const bubble = createBubble(sender);
-        
-        // Formatting
-        let formattedText = text
+    // The text is the user's own or a third-party model's, so it is escaped first; the only markup is what we add here.
+    function formatChatText(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML
             .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
             .replace(/\n/g, '<br>')
             .replace(/\* (.*?)(<br>|$)/g, '• $1<br>');
-            
-        bubble.innerHTML = formattedText;
+    }
+
+    // 4. APPEND MESSAGE (Instant for User, Loader for AI)
+    function appendMessage(sender, text) {
+        createBubble(sender).innerHTML = formatChatText(text);
     }
 
     // 5. TYPEWRITER EFFECT (The Magic Part ✨)
+    // Builds the nodes for formatChatText's <strong> and <br>, and types letters into text nodes,
+    // so nothing is re-parsed per letter.
     async function typeWriterEffect(element, htmlContent) {
-        // Regex to split HTML tags from text so tags don't get broken
-        // e.g. "<b>Hello</b>" becomes ["<b>", "H", "e", "l", "l", "o", "</b>"]
-        const parts = htmlContent.split(/(<[^>]*>)/g); 
-        
         const contentDiv = document.getElementById('ai-answer-content');
-        
-        for (let part of parts) {
-            if (part === "") continue;
-            
-            if (part.startsWith('<')) {
-                // Agar HTML tag hai (<br>, <strong>), to turant add karo
-                element.innerHTML += part;
-            } else {
-                // Agar normal text hai, to ek-ek letter type karo
-                const letters = part.split('');
-                for (let letter of letters) {
-                    element.innerHTML += letter;
-                    
-                    // Auto Scroll (Smooth)
+        // A text node serialises to these four entities only, so they are all that needs undoing.
+        const unescape = s => s.replace(/&(amp|lt|gt|nbsp);/g, (_, e) => ({ amp: '&', lt: '<', gt: '>', nbsp: '\u00a0' })[e]);
+        let parent = element;
+        for (const part of htmlContent.split(/(<[^>]*>)/g)) {
+            if (part === '<br>') parent.appendChild(document.createElement('br'));
+            else if (part === '<strong>') parent = parent.appendChild(document.createElement('strong'));
+            else if (part === '</strong>') parent = parent.parentNode;
+            else if (part) {
+                const node = parent.appendChild(document.createTextNode(''));
+                for (const letter of unescape(part)) {
+                    node.data += letter;
                     contentDiv.scrollTop = contentDiv.scrollHeight;
-                    
-                    // Typing Speed (10ms = Fast, 30ms = Slow)
-                    await new Promise(r => setTimeout(r, 10)); 
+                    await new Promise(r => setTimeout(r, 10)); // typing speed
                 }
             }
         }
@@ -2376,16 +2354,10 @@
             // 2. Empty AI Bubble banao
             const aiBubble = createBubble('ai');
 
-            // 3. Text ko format karo (Bold, Bullets, etc.)
-            let formattedText = rawText
-                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-                .replace(/\n/g, '<br>')
-                .replace(/\* (.*?)(<br>|$)/g, '• $1<br>');
+            // 3. Typewriter Animation chalao
+            await typeWriterEffect(aiBubble, formatChatText(rawText));
 
-            // 4. Typewriter Animation chalao
-            await typeWriterEffect(aiBubble, formattedText);
-
-            // 5. History Save
+            // 4. History Save
             aiConversationHistory.push({ q: newQuery, a: rawText });
 
         } catch (error) {
@@ -2423,7 +2395,8 @@
         history.forEach(term => {
             const tag = document.createElement('div');
             tag.className = 'search-history-tag';
-            tag.innerHTML = `<span class="history-icon">🕒</span> ${term}`;
+            tag.innerHTML = '<span class="history-icon">🕒</span> ';
+            tag.append(term);
             tag.onclick = () => {
                 const input = document.getElementById('universal-search-input');
                 input.value = term;
@@ -3408,11 +3381,16 @@ async function showTestAnalytics(testId) {
     if (modeTabCompete) modeTabCompete.addEventListener('click', () => switchMode('compete'));
     switchMode(localStorage.getItem('homeMode') === 'compete' ? 'compete' : 'study');
 
+    // Guests get Study Mode; Compete Mode shows a log-in prompt instead of failing API calls.
+    document.getElementById('compete-mode-section').classList.toggle('guest', !window.isLoggedIn);
+
     // Load initial data
     document.addEventListener('DOMContentLoaded', () => {
-        loadPublicTests();
-        loadMyTests();
-        loadJoinedTests();
+        if (window.isLoggedIn) {
+            loadPublicTests();
+            loadMyTests();
+            loadJoinedTests();
+        }
 
         // Setup draft auto-save on input change
         const createTestModal = document.getElementById('create-test-modal');
@@ -3436,156 +3414,5 @@ async function showTestAnalytics(testId) {
     });
 
 
-// --- FACADE BINDINGS (Autogenerated) ---
-if (typeof submitTest !== 'undefined') window.submitTest = submitTest;
-if (typeof saveSubjects !== 'undefined') window.saveSubjects = saveSubjects;
-if (typeof typeWriterEffect !== 'undefined') window.typeWriterEffect = typeWriterEffect;
-if (typeof openUniversalSearch !== 'undefined') window.openUniversalSearch = openUniversalSearch;
-if (typeof loadDataFromStorage !== 'undefined') window.loadDataFromStorage = loadDataFromStorage;
-if (typeof selectAnswer !== 'undefined') window.selectAnswer = selectAnswer;
-if (typeof handleTouchStart !== 'undefined') window.handleTouchStart = handleTouchStart;
-if (typeof exportAllData !== 'undefined') window.exportAllData = exportAllData;
-if (typeof joinPublicTest !== 'undefined') window.joinPublicTest = joinPublicTest;
-if (typeof showFilteredQuestionsPopup !== 'undefined') window.showFilteredQuestionsPopup = showFilteredQuestionsPopup;
-if (typeof handlePauseClick !== 'undefined') window.handlePauseClick = handlePauseClick;
-if (typeof getSmartRevisionQuestions !== 'undefined') window.getSmartRevisionQuestions = getSmartRevisionQuestions;
-if (typeof viewTestDetails !== 'undefined') window.viewTestDetails = viewTestDetails;
-if (typeof editDraftTest !== 'undefined') window.editDraftTest = editDraftTest;
-if (typeof showGenericQuestionDetail !== 'undefined') window.showGenericQuestionDetail = showGenericQuestionDetail;
-if (typeof populateRRSheetFilter !== 'undefined') window.populateRRSheetFilter = populateRRSheetFilter;
-if (typeof handleRRQuestionClick !== 'undefined') window.handleRRQuestionClick = handleRRQuestionClick;
-if (typeof requestWakeLock !== 'undefined') window.requestWakeLock = requestWakeLock;
-if (typeof loadMyTests !== 'undefined') window.loadMyTests = loadMyTests;
-if (typeof startTimers !== 'undefined') window.startTimers = startTimers;
-if (typeof updateSmartRevisionQuestions !== 'undefined') window.updateSmartRevisionQuestions = updateSmartRevisionQuestions;
-if (typeof stopTimers !== 'undefined') window.stopTimers = stopTimers;
-if (typeof loadPublicTests !== 'undefined') window.loadPublicTests = loadPublicTests;
-if (typeof showLibraryPopup !== 'undefined') window.showLibraryPopup = showLibraryPopup;
-if (typeof showNoteEditor !== 'undefined') window.showNoteEditor = showNoteEditor;
-if (typeof setupLongPressForFont !== 'undefined') window.setupLongPressForFont = setupLongPressForFont;
-if (typeof togglePause !== 'undefined') window.togglePause = togglePause;
-if (typeof addSmartRevisionListeners !== 'undefined') window.addSmartRevisionListeners = addSmartRevisionListeners;
-if (typeof manageWrongHistory !== 'undefined') window.manageWrongHistory = manageWrongHistory;
-if (typeof getLevenshteinDistance !== 'undefined') window.getLevenshteinDistance = getLevenshteinDistance;
-if (typeof handleRRFilterChange !== 'undefined') window.handleRRFilterChange = handleRRFilterChange;
-if (typeof renderQuestionsList !== 'undefined') window.renderQuestionsList = renderQuestionsList;
-if (typeof saveQuestionToBank !== 'undefined') window.saveQuestionToBank = saveQuestionToBank;
-if (typeof addQuestionFromBank !== 'undefined') window.addQuestionFromBank = addQuestionFromBank;
-if (typeof toggleShuffle !== 'undefined') window.toggleShuffle = toggleShuffle;
-if (typeof updateNavigator !== 'undefined') window.updateNavigator = updateNavigator;
-if (typeof isFuzzyMatch !== 'undefined') window.isFuzzyMatch = isFuzzyMatch;
-if (typeof enterLibrarySelectionMode !== 'undefined') window.enterLibrarySelectionMode = enterLibrarySelectionMode;
-if (typeof switchToList !== 'undefined') window.switchToList = switchToList;
-if (typeof updateUIAfterDataLoad !== 'undefined') window.updateUIAfterDataLoad = updateUIAfterDataLoad;
-if (typeof handleSelectionMouseUp !== 'undefined') window.handleSelectionMouseUp = handleSelectionMouseUp;
-if (typeof fallbackCopy !== 'undefined') window.fallbackCopy = fallbackCopy;
-if (typeof debounce !== 'undefined') window.debounce = debounce;
-if (typeof startTest !== 'undefined') window.startTest = startTest;
-if (typeof getSavedFiles !== 'undefined') window.getSavedFiles = getSavedFiles;
-if (typeof openCreateTestModal !== 'undefined') window.openCreateTestModal = openCreateTestModal;
-if (typeof initialize !== 'undefined') window.initialize = initialize;
-if (typeof resumeQuiz !== 'undefined') window.resumeQuiz = resumeQuiz;
-if (typeof saveAndLoadFile !== 'undefined') window.saveAndLoadFile = saveAndLoadFile;
-if (typeof applySettingsListeners !== 'undefined') window.applySettingsListeners = applySettingsListeners;
-if (typeof addCustomTestSetupListeners !== 'undefined') window.addCustomTestSetupListeners = addCustomTestSetupListeners;
-if (typeof handleTouchEnd !== 'undefined') window.handleTouchEnd = handleTouchEnd;
-if (typeof setupHoverActions !== 'undefined') window.setupHoverActions = setupHoverActions;
-if (typeof startQuiz !== 'undefined') window.startQuiz = startQuiz;
-if (typeof handleHistoryMouseDown !== 'undefined') window.handleHistoryMouseDown = handleHistoryMouseDown;
-if (typeof updateQuestion !== 'undefined') window.updateQuestion = updateQuestion;
-if (typeof shuffleArray !== 'undefined') window.shuffleArray = shuffleArray;
-if (typeof showTestReview !== 'undefined') window.showTestReview = showTestReview;
-if (typeof handleHistoryItemClick !== 'undefined') window.handleHistoryItemClick = handleHistoryItemClick;
-if (typeof startNormalTestFromRR !== 'undefined') window.startNormalTestFromRR = startNormalTestFromRR;
-if (typeof handleFabVisibility !== 'undefined') window.handleFabVisibility = handleFabVisibility;
-if (typeof showTestHistory !== 'undefined') window.showTestHistory = showTestHistory;
-if (typeof addEventListeners !== 'undefined') window.addEventListeners = addEventListeners;
-if (typeof saveQuizState !== 'undefined') window.saveQuizState = saveQuizState;
-if (typeof markQuestionForReview !== 'undefined') window.markQuestionForReview = markQuestionForReview;
-if (typeof resetQuizState !== 'undefined') window.resetQuizState = resetQuizState;
-if (typeof exitQuizToHome !== 'undefined') window.exitQuizToHome = exitQuizToHome;
-if (typeof startReadRemember !== 'undefined') window.startReadRemember = startReadRemember;
-if (typeof exitHistorySelectionMode !== 'undefined') window.exitHistorySelectionMode = exitHistorySelectionMode;
-if (typeof updateDashboard !== 'undefined') window.updateDashboard = updateDashboard;
-if (typeof createReferences !== 'undefined') window.createReferences = createReferences;
-if (typeof openStartTestOptionsPopup !== 'undefined') window.openStartTestOptionsPopup = openStartTestOptionsPopup;
-if (typeof addNoteEventListeners !== 'undefined') window.addNoteEventListeners = addNoteEventListeners;
-if (typeof getVisualMarkers !== 'undefined') window.getVisualMarkers = getVisualMarkers;
-if (typeof removeQuestion !== 'undefined') window.removeQuestion = removeQuestion;
-if (typeof handleRRMouseUp !== 'undefined') window.handleRRMouseUp = handleRRMouseUp;
-if (typeof deleteSubject !== 'undefined') window.deleteSubject = deleteSubject;
-if (typeof handleKeyDown !== 'undefined') window.handleKeyDown = handleKeyDown;
-if (typeof populateSmartRevisionSetup !== 'undefined') window.populateSmartRevisionSetup = populateSmartRevisionSetup;
-if (typeof saveTestToHistory !== 'undefined') window.saveTestToHistory = saveTestToHistory;
-if (typeof populatePreviouslyUploadedFiles !== 'undefined') window.populatePreviouslyUploadedFiles = populatePreviouslyUploadedFiles;
-if (typeof updateSaveButtonUI !== 'undefined') window.updateSaveButtonUI = updateSaveButtonUI;
-if (typeof loadDataForSubject !== 'undefined') window.loadDataForSubject = loadDataForSubject;
-if (typeof joinTestWithCode !== 'undefined') window.joinTestWithCode = joinTestWithCode;
-if (typeof addUniversalSearchListeners !== 'undefined') window.addUniversalSearchListeners = addUniversalSearchListeners;
-if (typeof createBubble !== 'undefined') window.createBubble = createBubble;
-if (typeof loadFileFromMemory !== 'undefined') window.loadFileFromMemory = loadFileFromMemory;
-if (typeof renderLibraryContent !== 'undefined') window.renderLibraryContent = renderLibraryContent;
-if (typeof deleteSelectedLibraryItems !== 'undefined') window.deleteSelectedLibraryItems = deleteSelectedLibraryItems;
-if (typeof handleRRMouseDown !== 'undefined') window.handleRRMouseDown = handleRRMouseDown;
-if (typeof handleTestReviewClick !== 'undefined') window.handleTestReviewClick = handleTestReviewClick;
-if (typeof addNewSubject !== 'undefined') window.addNewSubject = addNewSubject;
-if (typeof handleFileUpload !== 'undefined') window.handleFileUpload = handleFileUpload;
-if (typeof saveCurrentFileToMemory !== 'undefined') window.saveCurrentFileToMemory = saveCurrentFileToMemory;
-if (typeof clearAllAppData !== 'undefined') window.clearAllAppData = clearAllAppData;
-if (typeof toggleHistorySelection !== 'undefined') window.toggleHistorySelection = toggleHistorySelection;
-if (typeof draw !== 'undefined') window.draw = draw;
-if (typeof showQuotePopup !== 'undefined') window.showQuotePopup = showQuotePopup;
-if (typeof updateQuizNavButtons !== 'undefined') window.updateQuizNavButtons = updateQuizNavButtons;
-if (typeof getFilteredPool !== 'undefined') window.getFilteredPool = getFilteredPool;
-if (typeof enterHistorySelectionMode !== 'undefined') window.enterHistorySelectionMode = enterHistorySelectionMode;
-if (typeof updateShuffleButtonUI !== 'undefined') window.updateShuffleButtonUI = updateShuffleButtonUI;
-if (typeof createNewHandNote !== 'undefined') window.createNewHandNote = createNewHandNote;
-if (typeof selectSubject !== 'undefined') window.selectSubject = selectSubject;
-if (typeof populateCustomTestSetup !== 'undefined') window.populateCustomTestSetup = populateCustomTestSetup;
-if (typeof performUniversalSearch !== 'undefined') window.performUniversalSearch = performUniversalSearch;
-if (typeof addQuestion !== 'undefined') window.addQuestion = addQuestion;
-if (typeof deleteSelectedHistory !== 'undefined') window.deleteSelectedHistory = deleteSelectedHistory;
-if (typeof setupTheme !== 'undefined') window.setupTheme = setupTheme;
-if (typeof renderReadRememberContent !== 'undefined') window.renderReadRememberContent = renderReadRememberContent;
-if (typeof getAttemptedQuestionsSet !== 'undefined') window.getAttemptedQuestionsSet = getAttemptedQuestionsSet;
-if (typeof deleteFileFromMemory !== 'undefined') window.deleteFileFromMemory = deleteFileFromMemory;
-if (typeof releaseWakeLock !== 'undefined') window.releaseWakeLock = releaseWakeLock;
-if (typeof setupChatUI !== 'undefined') window.setupChatUI = setupChatUI;
-if (typeof adjustFontSize !== 'undefined') window.adjustFontSize = adjustFontSize;
-if (typeof discardAndStartNew !== 'undefined') window.discardAndStartNew = discardAndStartNew;
-if (typeof renderSearchResultsPage !== 'undefined') window.renderSearchResultsPage = renderSearchResultsPage;
-if (typeof handleRRContextMenu !== 'undefined') window.handleRRContextMenu = handleRRContextMenu;
-if (typeof goToNextQuestion !== 'undefined') window.goToNextQuestion = goToNextQuestion;
-if (typeof handleHistoryContextMenu !== 'undefined') window.handleHistoryContextMenu = handleHistoryContextMenu;
-if (typeof updateAvailableQuestions !== 'undefined') window.updateAvailableQuestions = updateAvailableQuestions;
-if (typeof triggerConfetti !== 'undefined') window.triggerConfetti = triggerConfetti;
-if (typeof addLibraryEventListeners !== 'undefined') window.addLibraryEventListeners = addLibraryEventListeners;
-if (typeof handleTranslateClick !== 'undefined') window.handleTranslateClick = handleTranslateClick;
-if (typeof handleRRLongPressPopup !== 'undefined') window.handleRRLongPressPopup = handleRRLongPressPopup;
-if (typeof showRRLongPressPopup !== 'undefined') window.showRRLongPressPopup = showRRLongPressPopup;
-if (typeof showSuccess !== 'undefined') window.showSuccess = showSuccess;
-if (typeof loadSubjects !== 'undefined') window.loadSubjects = loadSubjects;
-if (typeof initializeControlCenter !== 'undefined') window.initializeControlCenter = initializeControlCenter;
-if (typeof toggleLibrarySelection !== 'undefined') window.toggleLibrarySelection = toggleLibrarySelection;
-if (typeof renameSubject !== 'undefined') window.renameSubject = renameSubject;
-if (typeof importAllData !== 'undefined') window.importAllData = importAllData;
-if (typeof performChatRequest !== 'undefined') window.performChatRequest = performChatRequest;
-if (typeof handleStartTestClick !== 'undefined') window.handleStartTestClick = handleStartTestClick;
-if (typeof showQuestion !== 'undefined') window.showQuestion = showQuestion;
-if (typeof showQuizSummary !== 'undefined') window.showQuizSummary = showQuizSummary;
-if (typeof handleCopyClick !== 'undefined') window.handleCopyClick = handleCopyClick;
-if (typeof exitLibrarySelectionMode !== 'undefined') window.exitLibrarySelectionMode = exitLibrarySelectionMode;
-if (typeof resolveReferences !== 'undefined') window.resolveReferences = resolveReferences;
-if (typeof startPracticeTestFromRR !== 'undefined') window.startPracticeTestFromRR = startPracticeTestFromRR;
-if (typeof goToNextShuffledQuestion !== 'undefined') window.goToNextShuffledQuestion = goToNextShuffledQuestion;
-if (typeof handleSaveQuestionClick !== 'undefined') window.handleSaveQuestionClick = handleSaveQuestionClick;
-if (typeof updateGFabVisibility !== 'undefined') window.updateGFabVisibility = updateGFabVisibility;
-if (typeof removeFromAllSources !== 'undefined') window.removeFromAllSources = removeFromAllSources;
-if (typeof getSubjects !== 'undefined') window.getSubjects = getSubjects;
-if (typeof appendMessage !== 'undefined') window.appendMessage = appendMessage;
-if (typeof createTest !== 'undefined') window.createTest = createTest;
-if (typeof showSubjectMenu !== 'undefined') window.showSubjectMenu = showSubjectMenu;
-if (typeof handleShareClick !== 'undefined') window.handleShareClick = handleShareClick;
-if (typeof setupQuizUI !== 'undefined') window.setupQuizUI = setupQuizUI;
-if (typeof showViewSheetsPopup !== 'undefined') window.showViewSheetsPopup = showViewSheetsPopup;
-if (typeof loadSettings !== 'undefined') window.loadSettings = loadSettings;
+// Every top-level function above is already a window property (this is a classic script), so inline
+// handlers and the other scripts can call them directly. Nested ones have to be assigned to window by hand.

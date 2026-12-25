@@ -17,7 +17,8 @@ A full-stack quiz web app with two distinct modes:
 - **📖 Study Mode** — a personal, offline-first self-study tool. Everything lives in the
   browser's `localStorage`: subjects, question libraries, file uploads, spaced-repetition
   ("Read & Remember"), AI-assisted explanations/translation, and quiz history. No account data
-  ever leaves the browser for this mode.
+  ever leaves the browser for this mode, and it needs no account: guests can open it, load the
+  demo questions or download `frontend/samples/sample-questions.csv` to see the sheet format.
 - **🏆 Compete Mode** — a real multiplayer quiz system backed by the API + database: create
   personal/groupwise/public tests, join by secret code, take a timed quiz with a live countdown,
   see a ranked leaderboard, and (as the creator) view per-question analytics and manage your

@@ -1,6 +1,5 @@
 User-agent: *
 Allow: /
 Disallow: /forgot-password.html
-Disallow: /reset-password.html
 
 Sitemap: https://majestic-praline-3d0121.netlify.app/sitemap.xml
