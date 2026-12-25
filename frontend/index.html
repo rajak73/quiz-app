@@ -270,6 +270,12 @@
                 <div id="subject-selection-grid"></div>
             </div>
 
+            <div id="study-empty-help" class="study-empty-help">
+                <p>No questions loaded yet. Upload an .xlsx or .csv sheet, or start with ours.</p>
+                <button class="btn btn-green" id="try-demo-btn">Try demo questions</button>
+                <a class="btn btn-light" href="samples/sample-questions.csv" download>Download sample sheet</a>
+            </div>
+
             <div id="study-content-area" class="hidden">
                 <div id="home-stats" class="glass-panel">
                     <div class="stat-card">
@@ -303,6 +309,16 @@
         </div>
 
         <div id="compete-mode-section" class="hidden">
+            <div id="compete-login-prompt" class="glass-panel compete-login-prompt">
+                <h3>Log in to compete</h3>
+                <p>Create tests, join friends with a code and climb the leaderboard. Study Mode keeps working without an account.</p>
+                <div class="compete-login-actions">
+                    <a class="btn btn-green" href="login.html">Log in</a>
+                    <a class="btn btn-secondary" href="signup.html">Sign up free</a>
+                </div>
+                <a href="tests.html">Or try a public quiz without an account</a>
+            </div>
+
             <!-- Test Types Section -->
             <div class="test-types-section" style="margin-top: 30px;">
                 <h3 style="color: var(--light-text); margin-bottom: 20px; font-size: 1.3rem;">Test Modes</h3>

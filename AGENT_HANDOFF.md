@@ -54,10 +54,9 @@ and the `e2e/` suite):
 
 1. **Script load order in `index.html` matters.** `quizEngine.js` must load *after*
    `history.js`, `library.js`, `search.js`, and `results.js` — it references top-level functions
-   those files define (e.g. `saveSubjects`, `showTestHistory`). Its own end-of-file "facade
-   bindings" (`if (typeof x !== 'undefined') window.x = x;`) are deliberately guarded so one
-   missing/nested function doesn't halt every binding after it — don't remove that guard pattern
-   when adding new bindings.
+   those files define (e.g. `saveSubjects`, `showTestHistory`). These are classic scripts, so
+   every top-level function is already a `window` property; a function nested inside another
+   one is not, and has to be assigned to `window` explicitly (as `window.onAiBtnClick` is).
 2. **`apiClient.js`'s `apiCall()` returns the already-parsed JSON body, not a raw fetch
    `Response`.** Check `!data.success`, never `!response.ok` / `response.status` — several pages
    had this exact bug (login/signup/forgot-password) before it was fixed. If you see

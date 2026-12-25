@@ -1,7 +1,8 @@
 # End-to-end tests
 
 Playwright tests that drive the real app in a real browser against the real backend + MongoDB
-(not mocks). They cover: signup/login/forgot-password, the Study/Compete mode switcher, and the
+(not mocks). They cover: signup/login/forgot-password, guest Study Mode (demo questions, theme,
+logout keeping Study data, escaped AI chat), the Study/Compete mode switcher, and the
 full Compete-mode lifecycle (create → join → answer → submit → leaderboard → creator analytics →
 edit/end/delete).
 
