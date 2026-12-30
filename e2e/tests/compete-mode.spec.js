@@ -136,6 +136,11 @@ test.describe('Compete mode: groupwise join-by-code', () => {
     }));
     const code = created.test.secretCode;
     expect(code).toBeTruthy();
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.evaluate(() => window.loadMyTests());
+    await expect(page.locator('#my-tests-list .secret-code-badge')).toHaveText(code);
+    await page.evaluate(id => window.viewTestDetails(id), created.test.id);
+    await expect(page.locator('#test-detail-content .secret-code-badge')).toHaveText(`Code: ${code}`);
 
     const badLookup = await page.evaluate(() => window.testApi.findTestByCode('ZZZZZZ'));
     expect(badLookup.success).toBe(false);

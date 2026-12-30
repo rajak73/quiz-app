@@ -155,7 +155,7 @@ exports.getMyTests = async (req, res) => {
 
         const [tests, total] = await Promise.all([
             Test.find(filter)
-                .select('title type participants._id maxParticipants status duration subject createdAt')
+                .select('title type participants._id maxParticipants status duration subject createdAt +secretCode')
                 .sort({ createdAt: -1 })
                 .skip(skip)
                 .limit(limit),
@@ -235,6 +235,7 @@ exports.getJoinedTests = async (req, res) => {
 exports.getTest = async (req, res) => {
     try {
         const test = await Test.findById(req.params.id)
+            .select('+secretCode')
             .populate('creator', 'name')
             .populate('participants.user', 'name');
         
@@ -276,6 +277,7 @@ exports.getTest = async (req, res) => {
                 description: test.description,
                 type: test.type,
                 creator: test.creator.name,
+                ...(isCreator && { secretCode: test.secretCode }),
                 isCreator,
                 isParticipant,
                 participantCount: test.participantCount,

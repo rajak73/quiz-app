@@ -110,6 +110,7 @@ describe('Quiz Integration Tests', () => {
       const group = res.body.tests.find((t) => t.id === groupTestId);
       const { title, type, maxParticipants, duration, subject } = await Test.findById(groupTestId);
       expect(group).toMatchObject({ title, type, maxParticipants, duration, subject, status: 'waiting', participantCount: 1 });
+      expect(group.secretCode).toBe(groupSecretCode);
       expect(group.createdAt).toBeDefined();
       expect(group.questions).toBeUndefined();
       expect(res.body.tests.find((t) => t.id === publicTestId).participantCount).toBe(0);
@@ -316,6 +317,13 @@ describe('Quiz Integration Tests', () => {
       expect(statuses[1]).toBeGreaterThanOrEqual(400);
     });
 
+    it('should include the group code in details for the creator', async () => {
+      const res = await request(app).get(`/api/tests/${groupTestId}`).set('Cookie', creatorCookie);
+
+      expect(res.status).toBe(200);
+      expect(res.body.test.secretCode).toBe(groupSecretCode);
+    });
+
     it('should not reveal questions or participants of a groupwise test to non-members', async () => {
       const outsider = await createTestUser({ email: 'outsider@quiz.com', password: 'Password123!' });
       expect(outsider).toBeTruthy();
@@ -326,6 +334,7 @@ describe('Quiz Integration Tests', () => {
         .set('Cookie', outsiderCookie);
 
       expect(res.status).toBe(200);
+      expect(res.body.test).not.toHaveProperty('secretCode');
       expect(res.body.test.questions).toEqual([]);
       expect(res.body.test.participants).toEqual([]);
       expect(res.body.test.questionCount).toBe(2);
@@ -339,6 +348,7 @@ describe('Quiz Integration Tests', () => {
         .get(`/api/tests/${groupTestId}`)
         .set('Cookie', participantCookie);
 
+      expect(res.body.test).not.toHaveProperty('secretCode');
       expect(res.body.test.questions).toHaveLength(2);
       expect(res.body.test.questions[0].correctAnswer).toBeUndefined();
       expect(res.body.test.participants).toHaveLength(1);
