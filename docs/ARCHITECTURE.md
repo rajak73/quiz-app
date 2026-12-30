@@ -193,8 +193,9 @@ form auto-save incomplete drafts (`POST /api/tests/draft`, `PUT /api/tests/draft
   or the cookie, verifies the JWT, loads the user and rejects unverified or deactivated accounts.
   Ownership is checked inside controllers (creator-only start, end, update, delete, duplicate,
   analytics). The `authorize` and `optionalAuth` helpers exist but no route uses them.
-- **Client-side gate**: `frontend/js/init.js` sends visitors to `login.html` unless
-  `isAuthenticated` is `'true'` in web storage. This is only a UI redirect; the API enforces auth.
+- **Client-side gate**: Study Mode is open to guests. `frontend/js/init.js` only sets
+  `window.isLoggedIn` from `isAuthenticated` in web storage, and Compete Mode shows a log-in
+  prompt instead of its tests when that is false. This is UI only; the API enforces auth.
 - **Google sign-in**: `login.html` and `signup.html` load Google Identity Services and post the
   ID token to `POST /api/auth/google`. `backend/controllers/googleAuthController.js` verifies it
   against `GOOGLE_CLIENT_ID`, requires `email_verified`, links `googleId` to an existing account

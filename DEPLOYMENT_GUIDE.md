@@ -19,7 +19,7 @@ mongodb+srv://myuser:mypassword@cluster0.xxxxx.mongodb.net/quiz-app?retryWrites=
 
 ```bash
 # Initialize git (if not already done)
-cd /Users/rajakumar/quiz-app
+cd quiz-app
 git init
 
 # Add all files
@@ -51,9 +51,14 @@ git push -u origin main
 6. Click "Advanced" and add Environment Variables (see `backend/.env.example` for the full list):
    - `MONGODB_URI`: Your MongoDB Atlas connection string
    - `JWT_SECRET`: Any random string (e.g., `my-super-secret-jwt-key-12345`)
-   - `FRONTEND_URL`: Leave blank for now (we'll update after frontend deploy)
+   - `FRONTEND_URL`: Put a placeholder such as `https://your-app-name.netlify.app` for now and
+     replace it with the real Netlify URL in Step 6. It is required: the server exits at start-up
+     without it.
    - `NODE_ENV`: `production`
-   - `GOOGLE_CLIENT_ID`: Your Google OAuth client ID, if you want Google Sign-In to work
+   - `GOOGLE_CLIENT_ID`: Your Google OAuth client ID, if you want Google Sign-In to work. The
+     frontend sends the same ID from `data-client_id` in `frontend/login.html` and
+     `frontend/signup.html`, so change it there too, and add your Netlify URL to the client's
+     Authorized JavaScript origins in Google Cloud Console.
    - `EMAIL_USER` / `EMAIL_PASS`: A Gmail address + app password, if you want forgot-password
      emails to actually send (optional — signup/login work fine without this)
 7. Click "Create Web Service"
@@ -66,13 +71,14 @@ The frontend already auto-detects local vs. production in `frontend/js/config.js
 page loads this one file, so you only need to edit it once):
 
 ```js
-window.API_BASE_URL = (window.location.hostname === 'localhost')
+window.API_BASE_URL = (typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname))
     ? 'http://localhost:5001/api'
-    : 'https://quiz-app-backend.onrender.com/api';
+    : 'https://quiz-app-0flj.onrender.com/api';
 ```
 
 1. Edit `frontend/js/config.js`
-2. Replace `https://quiz-app-backend.onrender.com` with your actual Render URL
+2. Replace `https://quiz-app-0flj.onrender.com` with your actual Render URL (the public tests
+   page, `frontend/js/public/publicTests.js`, falls back to the same URL, so change it there too)
 3. Commit and push changes:
 ```bash
 git add .
@@ -91,7 +97,7 @@ npm install -g netlify-cli
 netlify login
 
 # Deploy
-cd /Users/rajakumar/Desktop/quiz-app
+cd quiz-app
 netlify deploy --prod --dir=frontend
 ```
 
@@ -106,7 +112,8 @@ netlify deploy --prod --dir=frontend
 1. Go back to Render dashboard
 2. Click on your service
 3. Go to "Environment" tab
-4. Add/Update: `FRONTEND_URL` = Your Netlify URL
+4. Add/Update: `FRONTEND_URL` = Your Netlify URL (several origins can be given, separated by
+   commas; `backend/config/allowedOrigins.js` also always allows the original deployment)
 5. The service will automatically redeploy
 
 ### Cookies between Netlify and Render

@@ -78,12 +78,10 @@ and the `e2e/` suite):
 
 ## 4. Known gaps / good next tasks
 
-- No email is actually sent (signup auto-verifies; forgot-password will fail without
-  `EMAIL_USER`/`EMAIL_PASS` in `backend/.env`).
+- No verification email exists: signup marks accounts verified. Forgot-password emails fail
+  to send without `EMAIL_USER`/`EMAIL_PASS` in `backend/.env`.
 - No admin role / admin panel exists (the `role` field on `User` is unused beyond being present
   in the schema).
-- `backend/tests/integration/googleAuth.test.js` has 2 pre-existing failing tests unrelated to
-  any of the above work (a Jest mock issue with `google-auth-library`, not a real app bug).
 - This dev sandbox's MongoDB/bcrypt performance is occasionally slow enough to cause test
   timeouts under sustained sequential load (both Jest and Playwright) — if a test times out,
   re-run it in isolation before assuming it's a real regression.

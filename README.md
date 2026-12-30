@@ -122,9 +122,9 @@ frontend → Netlify (`netlify.toml`, publishes `frontend/` as a static site).
 
 ## Known limitations
 
-- Email verification and password-reset emails require `EMAIL_USER`/`EMAIL_PASS` (Gmail SMTP)
-  to be set in `backend/.env` — without them, signup works but skips verification, and
-  forgot-password emails will fail to send.
+- New accounts are marked verified at signup; there is no verification email. Password-reset
+  emails need `EMAIL_USER`/`EMAIL_PASS` (Gmail SMTP) in `backend/.env`; without them,
+  forgot-password emails fail to send.
 - The Compete-mode quiz-taking UI is functional but intentionally minimal (no rich media,
   question types are single-choice only).
 
