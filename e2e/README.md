@@ -25,7 +25,7 @@ npm test
 ```
 
 This automatically starts the backend (`node server.js`) on port 5001 and serves `frontend/` as
-a static site on port 5500 (matching the CORS allowlist in `backend/server.js`), unless those
+a static site on port 5500 (matching the CORS allowlist in `backend/config/allowedOrigins.js`), unless those
 are already running — in which case it reuses them.
 
 ## Notes
