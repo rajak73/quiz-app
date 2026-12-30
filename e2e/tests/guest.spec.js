@@ -30,6 +30,29 @@ test.describe('Guest', () => {
     expect(sheets).toEqual([['Indian Polity and History', 9], ['Geography and Science', 9]]);
   });
 
+  test('a valid upload stays usable when browser storage is full', async ({ page }) => {
+    await page.goto('/index.html', { waitUntil: 'networkidle' });
+    await page.click('#try-demo-btn');
+    await expect(page.locator('#upload-file-main-btn')).toHaveText('Loaded: sample-questions.csv', { timeout: 15000 });
+    await page.evaluate(() => {
+      for (const size of [100000, 1000, 10]) {
+        try {
+          for (let i = 0; ; i++) localStorage.setItem(`fill-${size}-${i}`, 'x'.repeat(size));
+        } catch (e) { if (e.name !== 'QuotaExceededError') throw e; }
+      }
+    });
+
+    const message = page.waitForEvent('dialog');
+    await page.setInputFiles('#universal-file-input', {
+      name: 'second.csv', mimeType: 'text/csv',
+      buffer: Buffer.from(require('fs').readFileSync('../frontend/samples/sample-questions.csv', 'utf8').replace('Indian Polity and History', 'Second sheet')),
+    });
+    expect((await message).message()).toMatch(/storage is full/i);
+    await expect(page.locator('#upload-file-main-btn')).toHaveText('Loaded: second.csv');
+    expect(await page.evaluate(() => allQuestionsData[0].sheetName)).toBe('Second sheet');
+    expect(await page.evaluate(() => localStorage.getItem('activeFile_Demo GK'))).toBeNull();
+  });
+
   test('chat shows markup from the question or the model as text', async ({ page }) => {
     await page.goto('/index.html', { waitUntil: 'networkidle' });
     await page.evaluate(async () => {

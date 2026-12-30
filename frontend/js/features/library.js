@@ -78,11 +78,23 @@
             allQuestionsData = []; updateUIAfterDataLoad(null); updateDashboard();
         }
 
+ function saveFilesBySubject(filesBySubject, name) {
+            try {
+                localStorage.setItem('savedFilesBySubject', JSON.stringify(filesBySubject));
+                if (name) localStorage.setItem(`activeFile_${activeSubject}`, name);
+                return true;
+            } catch (e) {
+                if (e.name !== 'QuotaExceededError' && e.name !== 'NS_ERROR_DOM_QUOTA_REACHED') throw e;
+                alert('Browser storage is full. Changes could not be saved. Use Export Data in Settings, then delete saved files in the Upload popup.');
+                return false;
+            }
+        }
+
  function saveCurrentFileToMemory() {
              const activeFile = localStorage.getItem(`activeFile_${activeSubject}`);
              if(activeFile && allQuestionsData) {
                  let filesBySubject = getSavedFiles();
-                 if(filesBySubject[activeSubject]) { let file = filesBySubject[activeSubject].find(f => f.name === activeFile); if(file) { file.data = allQuestionsData; localStorage.setItem('savedFilesBySubject', JSON.stringify(filesBySubject)); } }
+                 if(filesBySubject[activeSubject]) { let file = filesBySubject[activeSubject].find(f => f.name === activeFile); if(file) { file.data = allQuestionsData; saveFilesBySubject(filesBySubject); } }
              }
         }
 
@@ -99,7 +111,7 @@
             let filesBySubject = getSavedFiles();
             if (filesBySubject[activeSubject]) {
                 filesBySubject[activeSubject] = filesBySubject[activeSubject].filter(f => f.name !== fileName);
-                localStorage.setItem('savedFilesBySubject', JSON.stringify(filesBySubject));
+                if (!saveFilesBySubject(filesBySubject)) return;
                 const activeFile = localStorage.getItem(`activeFile_${activeSubject}`);
                 if (activeFile === fileName) { localStorage.removeItem(`activeFile_${activeSubject}`); allQuestionsData = []; updateUIAfterDataLoad(null); updateDashboard(); }
                 populatePreviouslyUploadedFiles();
@@ -262,9 +274,9 @@
             subjectFiles.unshift({ name, data });
             if (subjectFiles.length > MAX_SAVED_FILES) { subjectFiles = subjectFiles.slice(0, MAX_SAVED_FILES); }
             filesBySubject[activeSubject] = subjectFiles;
-            localStorage.setItem('savedFilesBySubject', JSON.stringify(filesBySubject));
-            localStorage.setItem(`activeFile_${activeSubject}`, name);
-            allQuestionsData = data; updateUIAfterDataLoad(name); updateDashboard(); alert(`File "${name}" has been loaded and saved for "${activeSubject}".`);
+            const saved = saveFilesBySubject(filesBySubject, name);
+            if (!saved) localStorage.removeItem(`activeFile_${activeSubject}`);
+            allQuestionsData = data; updateUIAfterDataLoad(name); updateDashboard(); if (saved) alert(`File "${name}" has been loaded and saved for "${activeSubject}".`);
         }
 
  // The demo is the downloadable sample sheet, read by the same parser as an upload.

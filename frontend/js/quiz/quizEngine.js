@@ -2529,20 +2529,34 @@ function renderQuestionsList() {
                     <button type="button" class="remove-question-btn" onclick="removeQuestion(${index})">Remove</button>
                 </div>
             </div>
-            <div class="form-group">
-                <input type="text" placeholder="Enter question" value="${q.question}" 
-                    onchange="updateQuestion(${index}, 'question', this.value)">
-            </div>
+            <div class="form-group"></div>
             ${q.options.map((opt, optIndex) => `
                 <div class="option-row">
                     <input type="radio" name="correct-${index}" ${q.correctAnswer === optIndex ? 'checked' : ''}
                         onchange="updateQuestion(${index}, 'correctAnswer', ${optIndex})">
-                    <input type="text" placeholder="Option ${String.fromCharCode(65 + optIndex)}" value="${opt}"
-                        onchange="updateQuestion(${index}, 'option', ${optIndex}, this.value)">
                 </div>
             `).join('')}
         </div>
     `).join('');
+
+    function textInput(placeholder, value, onChange) {
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.placeholder = placeholder;
+        input.value = value;
+        input.addEventListener('change', () => onChange(input.value));
+        return input;
+    }
+
+    questionsList.forEach((q, index) => {
+        const item = container.children[index];
+        item.querySelector('.form-group').appendChild(textInput('Enter question', q.question,
+            value => updateQuestion(index, 'question', value)));
+        item.querySelectorAll('.option-row').forEach((row, optIndex) => {
+            row.appendChild(textInput(`Option ${String.fromCharCode(65 + optIndex)}`, q.options[optIndex],
+                value => updateQuestion(index, 'option', value, optIndex)));
+        });
+    });
 }
 
 // Question Bank Logic

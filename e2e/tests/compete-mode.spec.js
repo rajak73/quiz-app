@@ -16,6 +16,33 @@ function trackErrors(page) {
   return errors;
 }
 
+test('question and option text survives adding, removing and resuming a draft', async ({ page }) => {
+  await signupAndLogin(page, uniqueEmail('e2e_builder'), 'Test Creator');
+  await page.click('#mode-tab-compete');
+  await page.click('.create-test-btn[data-type="personal"]');
+  await page.click('#add-question-btn');
+  const question = page.getByPlaceholder('Enter question').first();
+  const option = page.getByPlaceholder('Option A').first();
+  const text = 'Which "value" is < 5 & positive?';
+  const answer = '"3" < 5 & positive';
+  await question.fill(text);
+  await option.fill(answer);
+  await page.click('#add-question-btn');
+  await expect(question).toHaveValue(text);
+  await expect(option).toHaveValue(answer);
+  await page.locator('.remove-question-btn').last().click();
+  await expect(question).toHaveValue(text);
+  await expect(option).toHaveValue(answer);
+
+  await page.route('**/api/tests/draft-id', route => route.fulfill({
+    json: { success: true, test: { id: 'draft-id', type: 'personal', title: 'Draft',
+      questions: [{ question: answer, options: [text, 'B', 'C', 'D'], correctAnswer: 1 }] } },
+  }));
+  await page.evaluate(() => editDraftTest('draft-id'));
+  await expect(question).toHaveValue(answer);
+  await expect(option).toHaveValue(text);
+});
+
 test.describe('Compete mode: public test create -> join -> answer -> results -> analytics', () => {
   test('full lifecycle with no console/page errors', async ({ browser }) => {
     // Two independent signups + a full quiz-taking flow in one test; give it more room
@@ -109,6 +136,11 @@ test.describe('Compete mode: groupwise join-by-code', () => {
     }));
     const code = created.test.secretCode;
     expect(code).toBeTruthy();
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.evaluate(() => window.loadMyTests());
+    await expect(page.locator('#my-tests-list .secret-code-badge')).toHaveText(code);
+    await page.evaluate(id => window.viewTestDetails(id), created.test.id);
+    await expect(page.locator('#test-detail-content .secret-code-badge')).toHaveText(`Code: ${code}`);
 
     const badLookup = await page.evaluate(() => window.testApi.findTestByCode('ZZZZZZ'));
     expect(badLookup.success).toBe(false);
