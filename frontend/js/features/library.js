@@ -17,7 +17,21 @@
             }
         }
 
- function saveSubjects(subjects) { localStorage.setItem('subjects', JSON.stringify(subjects)); }
+function saveSubjects(subjects) {
+    localStorage.setItem('subjects', JSON.stringify(subjects));
+}
+
+function saveFilesToStorage(filesBySubject) {
+    try {
+        localStorage.setItem('savedFilesBySubject', JSON.stringify(filesBySubject));
+        return true;
+    } catch (e) {
+        if (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED') {
+            return false;
+        }
+        throw e;
+    }
+}
 
  function selectSubject(subjectName) {
             activeSubject = subjectName; localStorage.setItem('activeSubject', subjectName);
@@ -78,13 +92,27 @@
             allQuestionsData = []; updateUIAfterDataLoad(null); updateDashboard();
         }
 
- function saveCurrentFileToMemory() {
-             const activeFile = localStorage.getItem(`activeFile_${activeSubject}`);
-             if(activeFile && allQuestionsData) {
-                 let filesBySubject = getSavedFiles();
-                 if(filesBySubject[activeSubject]) { let file = filesBySubject[activeSubject].find(f => f.name === activeFile); if(file) { file.data = allQuestionsData; localStorage.setItem('savedFilesBySubject', JSON.stringify(filesBySubject)); } }
-             }
+function saveCurrentFileToMemory() {
+    const activeFile = localStorage.getItem(`activeFile_${activeSubject}`);
+
+    if (activeFile && allQuestionsData) {
+        let filesBySubject = getSavedFiles();
+
+        if (filesBySubject[activeSubject]) {
+            let file = filesBySubject[activeSubject].find(
+                f => f.name === activeFile
+            );
+
+            if (file) {
+                file.data = allQuestionsData;
+
+                if (!saveFilesToStorage(filesBySubject)) {
+                    console.warn('Could not save updated file: browser storage is full.');
+                }
+            }
         }
+    }
+}
 
  function loadFileFromMemory(fileName) {
             const files = getSavedFiles(); const fileData = files[activeSubject]?.find(f => f.name === fileName);
@@ -94,17 +122,33 @@
             }
         }
 
- function deleteFileFromMemory(fileName) {
-            if(!confirm(`Are you sure you want to delete the file "${fileName}"?`)) return;
-            let filesBySubject = getSavedFiles();
-            if (filesBySubject[activeSubject]) {
-                filesBySubject[activeSubject] = filesBySubject[activeSubject].filter(f => f.name !== fileName);
-                localStorage.setItem('savedFilesBySubject', JSON.stringify(filesBySubject));
-                const activeFile = localStorage.getItem(`activeFile_${activeSubject}`);
-                if (activeFile === fileName) { localStorage.removeItem(`activeFile_${activeSubject}`); allQuestionsData = []; updateUIAfterDataLoad(null); updateDashboard(); }
-                populatePreviouslyUploadedFiles();
-            }
+function deleteFileFromMemory(fileName) {
+    if (!confirm(`Are you sure you want to delete the file "${fileName}"?`)) return;
+
+    let filesBySubject = getSavedFiles();
+
+    if (filesBySubject[activeSubject]) {
+        filesBySubject[activeSubject] = filesBySubject[activeSubject].filter(
+            f => f.name !== fileName
+        );
+
+        if (!saveFilesToStorage(filesBySubject)) {
+            alert('Could not update saved files because browser storage is full. Please free up storage and try again.');
+            return;
         }
+
+        const activeFile = localStorage.getItem(`activeFile_${activeSubject}`);
+
+        if (activeFile === fileName) {
+            localStorage.removeItem(`activeFile_${activeSubject}`);
+            allQuestionsData = [];
+            updateUIAfterDataLoad(null);
+            updateDashboard();
+        }
+
+        populatePreviouslyUploadedFiles();
+    }
+}
 
  function getSavedFiles() { return JSON.parse(localStorage.getItem('savedFilesBySubject') || '{}'); }
 
@@ -255,17 +299,53 @@
             if (file.name.toLowerCase().endsWith('.csv')) reader.readAsText(file); else reader.readAsArrayBuffer(file);
         }
 
- function saveAndLoadFile(name, data) {
-            let filesBySubject = getSavedFiles(); if (!filesBySubject[activeSubject]) { filesBySubject[activeSubject] = []; }
-            let subjectFiles = filesBySubject[activeSubject];
-            const existingFileIndex = subjectFiles.findIndex(f => f.name === name); if (existingFileIndex > -1) { subjectFiles.splice(existingFileIndex, 1); }
-            subjectFiles.unshift({ name, data });
-            if (subjectFiles.length > MAX_SAVED_FILES) { subjectFiles = subjectFiles.slice(0, MAX_SAVED_FILES); }
-            filesBySubject[activeSubject] = subjectFiles;
-            localStorage.setItem('savedFilesBySubject', JSON.stringify(filesBySubject));
+
+function saveAndLoadFile(name, data) {
+    let filesBySubject = getSavedFiles();
+
+    if (!filesBySubject[activeSubject]) {
+        filesBySubject[activeSubject] = [];
+    }
+
+    let subjectFiles = filesBySubject[activeSubject];
+
+    const existingFileIndex = subjectFiles.findIndex(f => f.name === name);
+
+    if (existingFileIndex > -1) {
+        subjectFiles.splice(existingFileIndex, 1);
+    }
+
+    subjectFiles.unshift({ name, data });
+
+    if (subjectFiles.length > MAX_SAVED_FILES) {
+        subjectFiles = subjectFiles.slice(0, MAX_SAVED_FILES);
+    }
+
+    filesBySubject[activeSubject] = subjectFiles;
+
+    // Try saving, but do not let a storage error prevent loading.
+    const saved = saveFilesToStorage(filesBySubject);
+
+    // Always load the parsed questions into the current session.
+    allQuestionsData = data;
+    updateUIAfterDataLoad(name);
+    updateDashboard();
+
+    if (saved) {
+        try {
             localStorage.setItem(`activeFile_${activeSubject}`, name);
-            allQuestionsData = data; updateUIAfterDataLoad(name); updateDashboard(); alert(`File "${name}" has been loaded and saved for "${activeSubject}".`);
+        } catch (e) {
+            console.warn('Could not save active file selection:', e);
         }
+
+        alert(`File "${name}" has been loaded and saved for "${activeSubject}".`);
+    } else {
+        alert(
+            `File "${name}" has been loaded for this session, but could not be saved because browser storage is full. Delete previously saved files using the delete buttons in the Upload popup, or use Export Data in Settings.`
+        );
+    }
+}
+
 
  // The demo is the downloadable sample sheet, read by the same parser as an upload.
  async function loadDemoQuestions() {

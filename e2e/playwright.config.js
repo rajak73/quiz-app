@@ -17,7 +17,7 @@ module.exports = defineConfig({
   },
   webServer: [
     {
-      command: 'node server.js',
+      command: 'node e2e-server.js',
       cwd: '../backend',
       url: 'http://localhost:5001/api/health',
       reuseExistingServer: true,

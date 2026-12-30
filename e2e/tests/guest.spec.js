@@ -1,4 +1,6 @@
 const { test, expect } = require('@playwright/test');
+const fs = require('fs');
+const path = require('path');
 
 // Study Mode needs no account: everything here runs without signing up.
 test.describe('Guest', () => {
@@ -26,8 +28,74 @@ test.describe('Guest', () => {
     await expect(page.locator('#upload-file-main-btn')).toHaveText('Loaded: sample-questions.csv', { timeout: 15000 });
     await expect(page.locator('.subject-btn.active')).toHaveAttribute('data-subject', 'Demo GK');
     await expect(page.locator('#study-empty-help')).toBeHidden();
-    const sheets = await page.evaluate(() => allQuestionsData.map(s => [s.sheetName, s.questions.length]));
-    expect(sheets).toEqual([['Indian Polity and History', 9], ['Geography and Science', 9]]);
+
+    const sheets = await page.evaluate(() =>
+      allQuestionsData.map(s => [s.sheetName, s.questions.length])
+    );
+
+    expect(sheets).toEqual([
+      ['Indian Polity and History', 9],
+      ['Geography and Science', 9],
+    ]);
+  });
+
+  test('loads uploaded questions when browser storage is full', async ({ page }) => {
+    await page.goto('/index.html', { waitUntil: 'networkidle' });
+    await page.click('#try-demo-btn');
+
+    await expect(page.locator('#upload-file-main-btn')).toContainText('sample-questions.csv');
+
+    // Replace the default dialog handler to capture the storage warning.
+    page.removeAllListeners('dialog');
+
+    let alertMessage = '';
+    page.on('dialog', async dialog => {
+      alertMessage = dialog.message();
+      await dialog.accept();
+    });
+
+    // Fill localStorage until the browser quota is reached.
+    await page.evaluate(() => {
+      // First fill most of the available storage.
+      try {
+        for (let i = 0; ; i++) {
+          localStorage.setItem('fill' + i, 'x'.repeat(100000));
+        }
+      } catch (e) {
+        window.storageFillError = e.name;
+      }
+
+      // Use smaller writes to consume the remaining space.
+      try {
+        for (let i = 0; ; i++) {
+          localStorage.setItem('smallFill' + i, 'x'.repeat(1000));
+        }
+      } catch (e) {
+        window.storageFillError = e.name;
+      }
+    });
+
+    const samplePath = path.join(__dirname, '../../frontend/samples/sample-questions.csv');
+    const fileBuffer = fs.readFileSync(samplePath);
+
+    await page.locator('#universal-file-input').setInputFiles({
+      name: 'second-sample.csv',
+      mimeType: 'text/csv',
+      buffer: fileBuffer,
+    });
+
+    await expect(page.locator('#upload-file-main-btn')).toContainText('second-sample.csv');
+    await expect.poll(() => alertMessage).toContain('browser storage is full');
+
+    // Verify that questions loaded even though they could not be saved.
+    const questionCount = await page.evaluate(() =>
+      allQuestionsData.reduce(
+        (total, sheet) => total + sheet.questions.length,
+        0
+      )
+    );
+
+    expect(questionCount).toBeGreaterThan(0);
   });
 
   test('chat shows markup from the question or the model as text', async ({ page }) => {
@@ -71,10 +139,14 @@ test.describe('Guest', () => {
 
     await page.click('#logout-btn');
     await page.waitForURL('**/login.html');
+
     const kept = await page.evaluate(() => [
-      localStorage.getItem('subjects'), localStorage.getItem('testHistory_Kept Subject'),
-      localStorage.getItem('isAuthenticated'), localStorage.getItem('userName'),
+      localStorage.getItem('subjects'),
+      localStorage.getItem('testHistory_Kept Subject'),
+      localStorage.getItem('isAuthenticated'),
+      localStorage.getItem('userName'),
     ]);
+
     expect(kept).toEqual(['["Kept Subject"]', '[]', null, null]);
   });
 });
