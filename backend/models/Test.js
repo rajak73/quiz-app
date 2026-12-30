@@ -181,7 +181,7 @@ testSchema.virtual('participantCount').get(function() {
 // Check if user is participant
 testSchema.methods.isParticipant = function(userId) {
     return this.participants.some(
-        p => (p.user._id || p.user).toString() === userId.toString()
+        p => p.user && (p.user._id || p.user).toString() === userId.toString()
     );
 };
 
