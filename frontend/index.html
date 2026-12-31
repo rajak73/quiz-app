@@ -402,6 +402,14 @@
                     </label>
                 </div>
                 
+                <div class="fab-menu-item shuffle-container">
+                    <span>Review due cards</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="rr-review-toggle">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
                 <!-- NEW 4th BUTTON (Requirement 6) -->
                 <div class="fab-menu-item shuffle-container">
                     <span>View Sheet Name</span>
@@ -855,6 +863,7 @@
                     <ul>
                         <li><strong>Zoom:</strong> Use <strong>A+ / A-</strong> buttons in sticky header.</li>
                         <li><strong>Sheet Tags:</strong> Enable "View Sheet Name" from Menu (☰).</li>
+                        <li><strong>Spaced Repetition:</strong> Turn on "Review due cards" from Menu (☰). Recall the answer, tap Show answer, then mark Again or Got it. A card you get comes back after 1, 3, 7, then 16 days; Again brings it back today.</li>
                         <li><strong>Focus View:</strong> Double click any text to copy/share.</li>
                     </ul>
                 </div>
@@ -1014,6 +1023,7 @@
     <button class="btn-logout" id="logout-btn">Logout</button>
 </div>
   <script src="js/libs.js"></script>
+  <script src="js/features/review-schedule.js"></script>
   <script src="js/features/history.js"></script>
   <script src="js/features/library.js"></script>
   <script src="js/features/search.js"></script>

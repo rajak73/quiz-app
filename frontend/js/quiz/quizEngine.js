@@ -700,6 +700,14 @@
                 renderReadRememberContent();
             });
 
+            document.getElementById('rr-review-toggle').addEventListener('change', (e) => {
+                rrState.reviewMode = e.target.checked;
+                rrState.lastReviewNote = '';
+                rrState.reviewStartedAt = Date.now();
+                localStorage.setItem(`rrReviewMode_${activeSubject}`, e.target.checked ? '1' : '0');
+                renderReadRememberContent();
+            });
+
             // NEW: Sheet Name View Toggle
             document.getElementById('rr-view-sheet-toggle').addEventListener('change', (e) => {
                 const contentDiv = document.getElementById('read-remember-content');
@@ -711,6 +719,7 @@
             });
             
             const rrContent = document.getElementById('read-remember-content');
+            rrContent.addEventListener('click', handleRRReviewClick);
             rrContent.addEventListener('dblclick', handleRRQuestionClick);
             rrContent.addEventListener('mousedown', handleRRMouseDown);
             rrContent.addEventListener('mouseup', handleRRMouseUp);
@@ -797,7 +806,7 @@
         // --- Core Logic ---
         function shuffleArray(array) { const newArray = [...array]; for (let i = newArray.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [newArray[i], newArray[j]] = [newArray[j], newArray[i]]; } return newArray; }
         
-        let rrState = { questions: [], isShuffled: false, originalOrder: [], activeSheetNames: [] };
+        let rrState = { questions: [], isShuffled: false, originalOrder: [], activeSheetNames: [], displayed: [], reviewMode: false, lastReviewNote: '', reviewStartedAt: 0 };
         
        
         
@@ -2148,7 +2157,7 @@
                 return;
             }
 
-            if (confirm(`Are you sure you want to clear ONLY data for subject: "${activeSubject}"?\n\nThis will delete:\n- Uploaded Files\n- Test History\n- Saved Questions\n- Notes\n\nOther subjects will remain safe.`)) {
+            if (confirm(`Are you sure you want to clear ONLY data for subject: "${activeSubject}"?\n\nThis will delete:\n- Uploaded Files\n- Test History\n- Saved Questions\n- Notes\n- Review schedule\n\nOther subjects will remain safe.`)) {
                 
                 // 1. Delete specific keys for this subject
                 const keysToDelete = [
@@ -2159,6 +2168,8 @@
                     `testHistory_${activeSubject}`,
                     `handNotes_${activeSubject}`,
                     `lastSelectedRRSheets_${activeSubject}`,
+                    `rrSchedule_${activeSubject}`,
+                    `rrReviewMode_${activeSubject}`,
                     `activeQuizState_${activeSubject}`
                 ];
 
@@ -2173,7 +2184,7 @@
 
                 // 3. Reset Variables in Memory
                 allQuestionsData = []; 
-                rrState = { questions: [], isShuffled: false, originalOrder: [], activeSheetNames: [] }; 
+                rrState = { questions: [], isShuffled: false, originalOrder: [], activeSheetNames: [], displayed: [], reviewMode: false, lastReviewNote: '', reviewStartedAt: 0 }; 
                 currentQuiz = {}; 
                 
                 // 4. Update UI
