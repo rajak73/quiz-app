@@ -227,7 +227,10 @@ form auto-save incomplete drafts (`POST /api/tests/draft`, `PUT /api/tests/draft
 
 - **Study Mode stays in the browser.** All Study Mode state is in `localStorage`
   (`frontend/js/features/library.js`, `frontend/js/features/history.js`), with `.xlsx`/`.csv`
-  import through SheetJS and a JSON export of every key for backup. The README describes this
+  import through SheetJS and a JSON export of every key for backup. The Read & Remember review
+  schedule (`frontend/js/features/review-schedule.js`) is one more key per subject,
+  `rrSchedule_<subject>`, mapping question text to its Leitner box and due time, so deleting,
+  renaming or backing up a subject carries it along. The README describes this
   mode as an offline-first personal tool, so it needs no API calls or server storage.
 - **JWT in an httpOnly cookie, guarded by an Origin check.** Keeping the token out of
   `localStorage` means injected scripts cannot read it (`frontend/login.html`). Because the

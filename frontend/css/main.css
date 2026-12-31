@@ -571,6 +571,13 @@
         .answer-text { color: var(--answer-color); font-weight: bold; }
         .question-list-container .qa-pair, #read-remember-content .qa-pair { background: var(--darker-bg); padding: 15px; margin-bottom: 15px; border-left: 4px solid #6200EE; border-radius: 4px; }
         .question-list-container .qa-pair p, #read-remember-content .qa-pair p { margin: 5px 0; }
+        #read-remember-content .rr-review-summary { margin: 0 0 15px; color: var(--light-text); }
+        #read-remember-content .rr-review-actions { display: flex; flex-wrap: wrap; margin-top: 8px; }
+        #read-remember-content .rr-review-actions .btn { padding: 8px 18px; font-size: 0.95rem; }
+        #read-remember-content .rr-review-card:not(.revealed) .answer-text,
+        #read-remember-content .rr-review-card:not(.revealed) .question-note,
+        #read-remember-content .rr-review-card:not(.revealed) .rr-grade-btn,
+        #read-remember-content .rr-review-card.revealed .rr-show-answer { display: none; }
 
                /* Updated FAB Position for Sticky Layout */
         /* FINAL FIX FOR FAB BUTTON */

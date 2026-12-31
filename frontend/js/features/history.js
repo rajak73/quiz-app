@@ -73,6 +73,10 @@
             rrState.questions = [...rrState.originalOrder]; 
             rrState.isShuffled = false;
             document.getElementById('rr-shuffle-toggle').checked = false;
+            rrState.reviewMode = localStorage.getItem(`rrReviewMode_${activeSubject}`) === '1';
+            rrState.lastReviewNote = '';
+            rrState.reviewStartedAt = Date.now();
+            document.getElementById('rr-review-toggle').checked = rrState.reviewMode;
             
             // Memory: Load Last Selected Sheets or Default to 1st
             const allSheetNames = allQuestionsData.map(sheet => sheet.sheetName);
@@ -103,11 +107,28 @@
             const contentDiv = document.getElementById('read-remember-content'); contentDiv.innerHTML = '';
             
             let displayQuestions = (rrState.isShuffled ? rrState.questions : rrState.originalOrder).filter(q => rrState.activeSheetNames.includes(q.sheetName));
+            const inSheets = displayQuestions.length;
+            if (rrState.reviewMode) {
+                // Due cards only: overdue ones first, then new ones, then those just marked "Again".
+                const schedule = loadReviewSchedule(); const now = Date.now();
+                const dueAt = q => schedule[q.question]?.due ?? rrState.reviewStartedAt;
+                displayQuestions = displayQuestions.filter(q => isReviewDue(schedule, q.question, now)).sort((a, b) => dueAt(a) - dueAt(b));
+            }
+            // The click handlers look cards up here, so they always get the card that was drawn.
+            rrState.displayed = displayQuestions;
             
-            if (displayQuestions.length === 0) { contentDiv.innerHTML = '<p>No questions to display based on current filters.</p>'; return; }
+            if (inSheets === 0) { contentDiv.innerHTML = '<p>No questions to display based on current filters.</p>'; return; }
+            if (rrState.reviewMode) {
+                const summary = document.createElement('p'); summary.className = 'rr-review-summary';
+                summary.textContent = [rrState.lastReviewNote, displayQuestions.length
+                    ? `${displayQuestions.length} of ${inSheets} cards due. Recall the answer, then tap Show answer.`
+                    : 'Nothing is due right now. Come back later, or turn off "Review due cards" to read every question.'].filter(Boolean).join(' ');
+                contentDiv.appendChild(summary);
+            }
             
             displayQuestions.forEach((q, index) => {
                 const pairDiv = document.createElement('div'); pairDiv.className = 'qa-pair';
+                if (rrState.reviewMode) pairDiv.classList.add('rr-review-card');
                 pairDiv.dataset.questionIndex = index;
                 pairDiv.title = 'Double-click to see options / Long-press for actions';
                 
@@ -118,6 +139,11 @@
                 
                 const originalQuestion = rrState.originalOrder.find(oq => oq.question === q.question);
                 if (originalQuestion && originalQuestion.note) { html += `<div class="question-note"><strong>My Note:</strong> ${originalQuestion.note}</div>`; }
+                if (rrState.reviewMode) {
+                    html += `<div class="rr-review-actions"><button type="button" class="btn btn-blue rr-show-answer">Show answer</button>`
+                        + `<button type="button" class="btn btn-red rr-grade-btn" data-remembered="no">Again</button>`
+                        + `<button type="button" class="btn btn-green rr-grade-btn" data-remembered="yes">Got it</button></div>`;
+                }
                 
                 pairDiv.innerHTML = DOMPurify.sanitize(html);
                 contentDiv.appendChild(pairDiv);
@@ -148,13 +174,11 @@
         }
 
  function handleRRQuestionClick(e) {
-            if (e.target.closest('.popup-content')) return;
+            if (e.target.closest('.popup-content') || e.target.closest('.rr-review-actions')) return;
             const qaPair = e.target.closest('.qa-pair');
             if (!qaPair) return;
             
-            const index = parseInt(qaPair.dataset.questionIndex);
-            const sourceArray = (rrState.isShuffled ? rrState.questions : rrState.originalOrder).filter(q => rrState.activeSheetNames.includes(q.sheetName));
-            const q = sourceArray[index];
+            const q = rrState.displayed[parseInt(qaPair.dataset.questionIndex)];
             if (!q) return;
             
             const allOptions = shuffleArray([q.correctAnswer, ...q.incorrectAnswers]);
@@ -187,9 +211,7 @@
         }
 
  function showRRLongPressPopup(qaPair) {
-            const index = parseInt(qaPair.dataset.questionIndex);
-            const sourceArray = (rrState.isShuffled ? rrState.questions : rrState.originalOrder);
-            const q = sourceArray.filter(q => rrState.activeSheetNames.includes(q.sheetName))[index];
+            const q = rrState.displayed[parseInt(qaPair.dataset.questionIndex)];
             if (!q) return;
 
             // Check status for button text
@@ -265,7 +287,7 @@
         }
 
  function handleRRMouseDown(e) {
-            if (e.target.closest('#translate-icon') || e.target.closest('.copy-icon')) return;
+            if (e.target.closest('#translate-icon') || e.target.closest('.copy-icon') || e.target.closest('.rr-review-actions')) return;
             if (e.button !== 2) {
                 const qaPair = e.target.closest('.qa-pair');
                 if (!qaPair) return;
@@ -274,6 +296,21 @@
         }
 
  function handleRRMouseUp() { clearTimeout(rrLongPressTimer); }
+
+ function handleRRReviewClick(e) {
+            const btn = e.target.closest('.rr-review-actions button');
+            if (!btn) return;
+            const card = btn.closest('.qa-pair');
+            const q = rrState.displayed[parseInt(card.dataset.questionIndex)];
+            if (!q) return;
+            if (btn.classList.contains('rr-show-answer')) { card.classList.add('revealed'); return; }
+
+            const schedule = loadReviewSchedule();
+            const entry = gradeReview(schedule, q.question, btn.dataset.remembered === 'yes');
+            saveReviewSchedule(schedule);
+            rrState.lastReviewNote = `That card comes back ${describeNextReview(entry)}.`;
+            renderReadRememberContent();
+        }
 
  function handleRRContextMenu(e) {
             e.preventDefault();
@@ -351,6 +388,7 @@ window.handleRRLongPressPopup = handleRRLongPressPopup;
 window.showRRLongPressPopup = showRRLongPressPopup;
 window.handleRRMouseDown = handleRRMouseDown;
 window.handleRRMouseUp = handleRRMouseUp;
+window.handleRRReviewClick = handleRRReviewClick;
 window.handleRRContextMenu = handleRRContextMenu;
 window.startNormalTestFromRR = startNormalTestFromRR;
 window.startPracticeTestFromRR = startPracticeTestFromRR;
