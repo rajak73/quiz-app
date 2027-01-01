@@ -4,12 +4,13 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const cookieParser = require('cookie-parser');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 
 // Import configurations
 const connectDB = require('./config/db');
 const { getAllowedOrigins } = require('./config/allowedOrigins');
 const originGuard = require('./middleware/originGuard');
+const { parseQuery, sanitizeRequest } = require('./middleware/mongoSanitize');
 const authRoutes = require('./routes/auth');
 const testRoutes = require('./routes/test'); 
 const questionBankRoutes = require('./routes/questionBank'); 
@@ -72,15 +73,14 @@ app.use(cors({
 // 2.5 CSRF: refuse state-changing requests coming from origins that aren't allowed
 app.use(originGuard(corsOrigins));
 
-const mongoSanitize = require('express-mongo-sanitize');
-
 // 3. Parsers
 app.use(express.json({ limit: '1mb' })); // Reduced from 10mb for DoS protection
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(cookieParser());
 
 // 3.5 NoSQL Injection Protection
-app.use(mongoSanitize());
+app.set('query parser', parseQuery);
+app.use(sanitizeRequest);
 
 // 4. Static files disabled - Frontend hosted on Netlify 
 
