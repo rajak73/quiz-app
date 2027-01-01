@@ -4,7 +4,7 @@ const router = express.Router();
 const authController = require('../controllers/authController');
 const { googleLogin } = require('../controllers/googleAuthController');
 const { protect } = require('../middleware/authMiddleware');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 
 // ============================================
 // RATE LIMITERS
