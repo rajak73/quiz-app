@@ -30,7 +30,7 @@
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^9.13.7",
     "morgan": "^1.12.1",
-    "nodemailer": "^10.6.6",
+    "nodemailer": "^11.4.1",
     "validator": "^13.15.35"
   },
   "devDependencies": {
