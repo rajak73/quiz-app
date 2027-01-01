@@ -170,6 +170,13 @@ describe('Auth Integration Tests', () => {
   });
 
   describe('Input validation and CSRF origin check', () => {
+    it('answers a request without a body with 400, not a crash', async () => {
+      const res = await request(app).post('/api/auth/forgot-password');
+
+      expect(res.status).toBe(400);
+      expect(res.body.message).toMatch(/email is required/i);
+    });
+
     it('rejects a non-string login email with 400', async () => {
       const res = await request(app)
         .post('/api/auth/login')
