@@ -4,6 +4,7 @@ const payloads = require('../fixtures/quizPayloads');
 const { createTestUser } = require('../factories/userFactory');
 const { getAuthCookie } = require('../helpers/authHelper');
 const Test = require('../../models/Test');
+const User = require('../../models/User');
 
 describe('Quiz Integration Tests', () => {
   let creatorCookie;
@@ -366,6 +367,120 @@ describe('Quiz Integration Tests', () => {
         
       expect(res.status).toBe(200);
       expect(res.body.results.participants.length).toBeGreaterThan(0);
+    });
+
+    it('should exclude unsubmitted participants from rankings and report pendingCount', async () => {
+      const pending = await createTestUser({ name: 'Pending User', email: 'pending@quiz.com', password: 'Password123!' });
+      expect(pending).toBeTruthy();
+      const pendingCookie = await getAuthCookie('pending@quiz.com', 'Password123!');
+
+      await request(app).post(`/api/tests/${groupTestId}/join`).set('Cookie', participantCookie).send({ secretCode: groupSecretCode });
+      await request(app).post(`/api/tests/${groupTestId}/join`).set('Cookie', pendingCookie).send({ secretCode: groupSecretCode });
+      await request(app).post(`/api/tests/${groupTestId}/start`).set('Cookie', creatorCookie);
+      await request(app).post(`/api/tests/${groupTestId}/submit`).set('Cookie', participantCookie).send({
+        answers: [{ questionIndex: 0, selectedOption: 1 }]
+      });
+
+      const pendingRes = await request(app)
+        .get(`/api/tests/${groupTestId}/results`)
+        .set('Cookie', pendingCookie);
+
+      expect(pendingRes.status).toBe(200);
+      expect(pendingRes.body.results.participants).toHaveLength(1);
+      expect(pendingRes.body.results.participants[0]).toMatchObject({
+        rank: 1,
+        userId: participant._id.toString(),
+        score: 1
+      });
+      expect(pendingRes.body.results.pendingCount).toBe(1);
+      expect(pendingRes.body.results.myRank).toBe(0);
+
+      const submittedRes = await request(app)
+        .get(`/api/tests/${groupTestId}/results`)
+        .set('Cookie', participantCookie);
+
+      expect(submittedRes.status).toBe(200);
+      expect(submittedRes.body.results.pendingCount).toBe(1);
+      expect(submittedRes.body.results.myRank).toBe(1);
+    });
+
+    it('should break tied scores by completedAt earliest first and place missing timestamps last', async () => {
+      const earlier = await createTestUser({ name: 'Earlier Finisher', email: 'earlier@quiz.com', password: 'Password123!' });
+      const noTimestamp = await createTestUser({ name: 'Missing Time', email: 'missing-time@quiz.com', password: 'Password123!' });
+      const earlierCookie = await getAuthCookie('earlier@quiz.com', 'Password123!');
+      const noTimestampCookie = await getAuthCookie('missing-time@quiz.com', 'Password123!');
+
+      // Join order puts participant first, earlier second, noTimestamp third
+      await request(app).post(`/api/tests/${groupTestId}/join`).set('Cookie', participantCookie).send({ secretCode: groupSecretCode });
+      await request(app).post(`/api/tests/${groupTestId}/join`).set('Cookie', earlierCookie).send({ secretCode: groupSecretCode });
+      await request(app).post(`/api/tests/${groupTestId}/join`).set('Cookie', noTimestampCookie).send({ secretCode: groupSecretCode });
+      await request(app).post(`/api/tests/${groupTestId}/start`).set('Cookie', creatorCookie);
+
+      const oneCorrect = { answers: [{ questionIndex: 0, selectedOption: 1 }] };
+      await request(app).post(`/api/tests/${groupTestId}/submit`).set('Cookie', participantCookie).send(oneCorrect);
+      await request(app).post(`/api/tests/${groupTestId}/submit`).set('Cookie', earlierCookie).send(oneCorrect);
+      await request(app).post(`/api/tests/${groupTestId}/submit`).set('Cookie', noTimestampCookie).send(oneCorrect);
+
+      await Test.updateOne(
+        { _id: groupTestId, 'participants.user': participant._id },
+        { $set: { 'participants.$.completedAt': new Date('2026-01-01T10:05:00.000Z') } }
+      );
+      await Test.updateOne(
+        { _id: groupTestId, 'participants.user': earlier._id },
+        { $set: { 'participants.$.completedAt': new Date('2026-01-01T10:01:00.000Z') } }
+      );
+      await Test.updateOne(
+        { _id: groupTestId, 'participants.user': noTimestamp._id },
+        { $unset: { 'participants.$.completedAt': '' } }
+      );
+
+      const res = await request(app)
+        .get(`/api/tests/${groupTestId}/results`)
+        .set('Cookie', participantCookie);
+
+      expect(res.status).toBe(200);
+      expect(res.body.results.pendingCount).toBe(0);
+      expect(res.body.results.participants.map(p => ({ rank: p.rank, userId: p.userId, score: p.score }))).toEqual([
+        { rank: 1, userId: earlier._id.toString(), score: 1 },
+        { rank: 2, userId: participant._id.toString(), score: 1 },
+        { rank: 3, userId: noTimestamp._id.toString(), score: 1 }
+      ]);
+      expect(res.body.results.myRank).toBe(2);
+    });
+
+    it('should fall back to Deleted user when a participant account has been removed', async () => {
+      const deletedUser = await createTestUser({ name: 'Soon Deleted', email: 'deleted@quiz.com', password: 'Password123!' });
+      const deletedCookie = await getAuthCookie('deleted@quiz.com', 'Password123!');
+
+      // Place deletedUser before participant so isParticipant hits the null entry first
+      await request(app).post(`/api/tests/${groupTestId}/join`).set('Cookie', deletedCookie).send({ secretCode: groupSecretCode });
+      await request(app).post(`/api/tests/${groupTestId}/join`).set('Cookie', participantCookie).send({ secretCode: groupSecretCode });
+      await request(app).post(`/api/tests/${groupTestId}/start`).set('Cookie', creatorCookie);
+      await request(app).post(`/api/tests/${groupTestId}/submit`).set('Cookie', deletedCookie).send({
+        answers: [{ questionIndex: 0, selectedOption: 1 }]
+      });
+      await request(app).post(`/api/tests/${groupTestId}/submit`).set('Cookie', participantCookie).send({ answers: [] });
+
+      await User.deleteOne({ _id: deletedUser._id });
+
+      const res = await request(app)
+        .get(`/api/tests/${groupTestId}/results`)
+        .set('Cookie', participantCookie);
+
+      expect(res.status).toBe(200);
+      expect(res.body.results.pendingCount).toBe(0);
+      expect(res.body.results.participants[0]).toMatchObject({
+        rank: 1,
+        userId: null,
+        name: 'Deleted user',
+        score: 1
+      });
+      expect(res.body.results.participants[1]).toMatchObject({
+        rank: 2,
+        userId: participant._id.toString(),
+        score: 0
+      });
+      expect(res.body.results.myRank).toBe(2);
     });
   });
 

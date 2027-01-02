@@ -3287,13 +3287,14 @@ async function showCompeteResults(testId) {
             return;
         }
 
-        const { title, totalQuestions, participants, myRank } = result.results;
+        const { title, totalQuestions, participants, pendingCount = 0, myRank } = result.results;
+        const pending = Number.isInteger(pendingCount) && pendingCount > 0 ? pendingCount : 0;
         const medals = ['🥇', '🥈', '🥉'];
 
         content.innerHTML = `
             <div class="test-detail-header">
                 <h2>${escText(title)}</h2>
-                <div class="test-detail-meta">${totalQuestions} questions • ${participants.length} participants</div>
+                <div class="test-detail-meta">${totalQuestions} questions • ${participants.length} submitted${pending > 0 ? ` • ${pending} still answering` : ''}</div>
             </div>
             ${myRank > 0 ? `<p style="text-align: center; margin: 12px 0;"><span class="secret-code-badge">Your Rank: #${myRank}</span></p>` : ''}
             <div class="participants-list">

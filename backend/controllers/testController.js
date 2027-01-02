@@ -556,6 +556,12 @@ exports.submitAnswer = async (req, res) => {
     }
 };
 
+function getCompletedTime(value) {
+    if (!value) return Number.POSITIVE_INFINITY;
+    const ms = new Date(value).getTime();
+    return Number.isNaN(ms) ? Number.POSITIVE_INFINITY : ms;
+}
+
 // Get test results
 exports.getResults = async (req, res) => {
     try {
@@ -579,13 +585,23 @@ exports.getResults = async (req, res) => {
             });
         }
         
-        // Sort participants by score
-        const sortedParticipants = test.participants
-            .sort((a, b) => b.score - a.score)
+        // Rank only participants who have submitted
+        const completedParticipants = test.participants.filter(p => p.status === 'completed');
+        const pendingCount = test.participants.length - completedParticipants.length;
+
+        // Sort by score (highest first), then completedAt (earliest first)
+        const sortedParticipants = completedParticipants
+            .sort((a, b) => {
+                if (b.score !== a.score) return b.score - a.score;
+                const timeA = getCompletedTime(a.completedAt);
+                const timeB = getCompletedTime(b.completedAt);
+                if (timeA === timeB) return 0;
+                return timeA - timeB;
+            })
             .map((p, index) => ({
                 rank: index + 1,
-                userId: p.user._id,
-                name: p.user.name,
+                userId: p.user ? p.user._id : null,
+                name: p.user ? p.user.name : 'Deleted user',
                 score: p.score,
                 totalQuestions: test.questions.length,
                 completedAt: p.completedAt
@@ -597,8 +613,9 @@ exports.getResults = async (req, res) => {
                 title: test.title,
                 totalQuestions: test.questions.length,
                 participants: sortedParticipants,
+                pendingCount,
                 myRank: sortedParticipants.findIndex(
-                    p => p.userId.toString() === req.user._id.toString()
+                    p => p.userId && p.userId.toString() === req.user._id.toString()
                 ) + 1
             }
         });
